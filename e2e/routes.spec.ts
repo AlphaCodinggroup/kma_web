@@ -6,12 +6,16 @@ test.describe("Navegación", () => {
     await login(page);
     const { consoleErrors, serverErrors } = collectErrors(page);
 
-    for (const route of APP_ROUTES) {
-      await page.goto(route);
-      await expect(page).toHaveURL(new RegExp(`${route}$`));
-      // La página terminó de resolver sus datos.
-      await page.waitForLoadState("networkidle");
-      await expect(page.locator("body")).toBeVisible();
+    for (const [route, heading] of APP_ROUTES) {
+      await test.step(route, async () => {
+        const response = await page.goto(route);
+        expect(response?.status(), route).toBe(200);
+        await expect(page).toHaveURL(new RegExp(`${route}$`));
+        await expect(page.getByRole("main").getByRole("heading", {
+          name: heading, level: 1, exact: true,
+        })).toBeVisible();
+        await page.waitForLoadState("networkidle");
+      });
     }
 
     expect(serverErrors, `respuestas 5xx: ${serverErrors.join(", ")}`).toEqual([]);
