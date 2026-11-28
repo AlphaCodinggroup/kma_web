@@ -28,6 +28,7 @@ vi.mock("@shared/auth/verify-access-token", () => ({
 }));
 
 import { getServerSession } from "../session";
+const fetchMembership = vi.fn();
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -68,12 +69,15 @@ function verified(claims: unknown): VerificationResult {
 describe("getServerSession", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubGlobal("fetch", fetchMembership);
+    fetchMembership.mockResolvedValue(Response.json({ sub: "cognito-1", role: "admin" }));
     stubEnv();
     cookieStore.value = "raw.jwt.token";
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   // ---- Sesión ausente ----------------------------------------------------
@@ -140,85 +144,52 @@ describe("getServerSession", () => {
   });
 
   it.each([
-    ["administrator", ["administrator"], "administrator"],
-    ["admin", ["admin"], "admin"],
-    ["auditor", ["auditor"], "auditor"],
-    ["the first group when there are several", ["auditor", "qc"], "auditor"],
-  ])("derives the role from %s", async (_label, groups, expected) => {
-    verifyAccessTokenMock.mockResolvedValue(
-      verified({ sub: "cognito-1", username: "jane", "cognito:groups": groups })
-    );
+    ["admin", "auditor"],
+    ["auditor", "admin"],
+    ["administrator", "qc_manager"],
+    ["admin", "viewer"],
+  ])("uses current membership for a token issued as %s after changing to %s", async (issued, current) => {
+    verifyAccessTokenMock.mockResolvedValue(verified({ sub: "cognito-1", username: "jane", "cognito:groups": [issued] }));
+    fetchMembership.mockResolvedValue(Response.json({ sub: "cognito-1", role: current }));
 
-    const session = await getServerSession();
-
-    expect(session.user?.role).toBe(expected);
+    expect((await getServerSession()).user).toMatchObject({ id: "cognito-1", username: "jane", role: current });
+    expect(fetchMembership).toHaveBeenCalledWith("https://api.example.com/api/users?view=session", expect.objectContaining({
+      headers: { Authorization: "Bearer raw.jwt.token" }, cache: "no-store", redirect: "error",
+    }));
   });
 
-  it("falls back to viewer when the token carries no group claim", async () => {
-    verifyAccessTokenMock.mockResolvedValue(
-      verified({ sub: "cognito-1", username: "jane" })
-    );
-
-    const session = await getServerSession();
-
-    expect(session.user?.role).toBe("viewer");
-    expect(session.authenticated).toBe(true);
-  });
-
-  it("falls back to viewer when the group claim is an empty array", async () => {
-    verifyAccessTokenMock.mockResolvedValue(
-      verified({ sub: "cognito-1", username: "jane", "cognito:groups": [] })
-    );
-
-    expect((await getServerSession()).user?.role).toBe("viewer");
-  });
-
-  // API Gateway serializa cognito:groups como "[admin qc]". Leerlo sólo como
-  // array dejaba a un administrador con rol "viewer" y sin acceso a las
-  // pantallas de administración.
   it.each([
-    ["a single group", "[admin]", "admin"],
-    ["several groups", "[admin qc]", "admin"],
-    ["a group that is not a domain role", "[qc]", "qc"],
-  ])(
-    "reads the role when API Gateway serializes %s as a string",
-    async (_label, raw, expected) => {
-      verifyAccessTokenMock.mockResolvedValue(
-        verified({ sub: "cognito-1", username: "jane", "cognito:groups": raw })
-      );
-
-      const session = await getServerSession();
-
-      expect(session.user?.role).toBe(expected);
-      expect(session.authenticated).toBe(true);
-    }
-  );
-
-  // ---- Defaults del mapper -----------------------------------------------
-
-  it("falls back to the sub as username and to unknown as id", async () => {
-    verifyAccessTokenMock.mockResolvedValue(verified({ sub: "cognito-1" }));
-
-    const session = await getServerSession();
-
-    expect(session.user).toMatchObject({
-      id: "cognito-1",
-      username: "cognito-1",
-      name: "cognito-1",
-      email: null,
-    });
+    ["identity mismatch", { sub: "other", role: "admin" }, 200],
+    ["missing role", { sub: "cognito-1" }, 200],
+    ["unknown role", { sub: "cognito-1", role: "other" }, 200],
+    ["revoked session", {}, 401],
+    ["forbidden identity", {}, 403],
+  ])("closes the session on %s", async (_name, body, status) => {
+    verifyAccessTokenMock.mockResolvedValue(verified({ sub: "cognito-1", "cognito:groups": ["admin"] }));
+    fetchMembership.mockResolvedValue(Response.json(body, { status: Number(status) }));
+    expect(await getServerSession()).toEqual({ authenticated: false, user: null });
   });
 
-  it("uses generic defaults when the token has no identity claims", async () => {
-    verifyAccessTokenMock.mockResolvedValue(verified({}));
+  it.each([429, 500, 503])("offers retry on membership status %d", async status => {
+    verifyAccessTokenMock.mockResolvedValue(verified({ sub: "cognito-1" }));
+    fetchMembership.mockResolvedValueOnce(new Response(null, { status }));
+    expect(await getServerSession()).toEqual({ authenticated: false, user: null, membershipUnavailable: true });
+  });
 
-    const session = await getServerSession();
+  it("fails closed on a network failure", async () => {
+    verifyAccessTokenMock.mockResolvedValue(verified({ sub: "cognito-1", "cognito:groups": ["admin"] }));
+    fetchMembership.mockRejectedValueOnce(new Error("timeout"));
+    expect(await getServerSession()).toEqual({ authenticated: false, user: null, membershipUnavailable: true });
+  });
 
-    expect(session.user).toMatchObject({
-      id: "unknown",
-      username: "user",
-      name: "user",
-      role: "viewer",
-    });
+  it("uses the verified subject when the token carries no username", async () => {
+    verifyAccessTokenMock.mockResolvedValue(verified({ sub: "cognito-1" }));
+    expect((await getServerSession()).user).toMatchObject({ id: "cognito-1", username: "cognito-1" });
+  });
+
+  it("rejects a token without an identity before contacting the directory", async () => {
+    verifyAccessTokenMock.mockResolvedValue(verified({ "cognito:groups": ["admin"] }));
+    expect((await getServerSession()).authenticated).toBe(false);
+    expect(fetchMembership).not.toHaveBeenCalled();
   });
 });

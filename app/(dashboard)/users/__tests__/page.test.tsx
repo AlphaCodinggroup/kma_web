@@ -9,6 +9,11 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const refresh = vi.fn();
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh }),
+}));
 const useUsersQuery = vi.fn();
 const createUser = vi.fn();
 const updateUser = vi.fn();
@@ -374,6 +379,7 @@ describe("UsersPage", () => {
       })
     );
     expect(await screen.findByText("User Updated")).toBeTruthy();
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("includes the password when the form provides one", async () => {

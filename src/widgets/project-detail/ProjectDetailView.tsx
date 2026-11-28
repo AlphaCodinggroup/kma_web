@@ -353,10 +353,7 @@ const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({ projectId }) => {
         />
       )}
 
-      <NoReportNeededModal
-        open={noReportNeeded.open}
-        onOpenChange={noReportNeeded.onOpenChange}
-      />
+      <NoReportNeededModal {...noReportNeeded} />
     </section>
   );
 };

@@ -11,13 +11,14 @@ app/
   (dashboard)/layout.tsx           # Zona privada: AuthGuard + AuthProvider
   api/session/route.ts             # POST login | DELETE logout (setea/borra cookies)
   api/session/refresh/route.ts     # POST refresh
+  api/session/current/route.ts     # GET del rol vigente de la cuenta autenticada
 src/
   features/auth/
     api/cognito.repo.impl.ts       # Llamadas HTTP directas a Cognito (InitiateAuth, GlobalSignOut)
     ui/LoginForm.tsx                # react-hook-form + zod
   processes/auth/
     guard.tsx                       # AuthGuard (Server Component): sólo verifica que exista la cookie
-    session.ts                      # getServerSession(): arma el Session verificando el JWT
+    session.ts                      # getServerSession(): verifica la identidad y consulta el rol en Users
     context.tsx                     # React context con isAdmin
   shared/
     auth/verify-access-token.ts     # Verifica firma, issuer y expiración contra el JWKS
@@ -60,13 +61,22 @@ una cookie vencida igual muestra el layout privado hasta que la primera llamada 
 (`COGNITO_JWKS_URL`) y el issuer cuando `COGNITO_ISSUER` está seteado. Sin JWKS configurado, en
 producción falla cerrado; fuera de producción decodifica sin verificar y lo marca `verified: false`.
 
-El rol sale de `cognito:groups`, con precedencia `administrator > admin > auditor > viewer`; un
-grupo desconocido (por ejemplo `qc`) pasa igual como texto y queda fuera del tipo `Role`. `isAdmin`
-es la única bandera de capacidad que usa la UI. El BFF no aplica ningún control de rol: la
-autorización real depende del backend o del authorizer de API Gateway.
+El servidor consulta `GET /api/users?view=session` con el token y comprueba que el identificador
+de la cuenta coincida con el del token. Users devuelve el rol vigente de Cognito. Los valores
+son `admin`, `auditor`, `qc_manager` y `viewer`. Una cuenta sin grupo reconocido recibe `viewer`.
 
-## Qué no hay
+Al guardar un cambio de rol en User Management se actualiza la página. Otra pestaña comprueba su
+rol cuando recupera el foco, cambia de ruta y cada minuto mientras está visible. Si Users tarda
+demasiado o está caído, aparece **Retry** para volver a consultar desde la misma página. Las
+pantallas de administración y el acceso al catálogo permanecen bloqueados durante el fallo.
 
-Sin rate limiting en `/api/session*`, sin CSRF explícito (se apoya en `SameSite` y en que las
-cookies son httpOnly), y sin `middleware.ts`: toda la protección de rutas pasa por `AuthGuard` en
-cada layout privado.
+User Management, Flows y Catalog requieren un administrador. El BFF de catálogo también
+verifica ese permiso y devuelve 503 si Users está temporalmente indisponible. El backend
+comprueba los permisos antes de cada operación que depende del rol.
+
+## Controles de las solicitudes
+
+Las cookies usan `SameSite` y `httpOnly` para los tokens. Las escrituras del BFF de catálogo
+también verifican el origen y el tipo de contenido. La protección de las páginas corresponde
+a sus layouts. La aplicación carece de un middleware global y de un limitador propio de
+solicitudes en las rutas de sesión.

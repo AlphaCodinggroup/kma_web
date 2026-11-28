@@ -1,35 +1,39 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
-import { serverEnv } from "@shared/config/env";
+import { PublicEnv, serverEnv } from "@shared/config/env";
 import { verifyAccessToken } from "@shared/auth/verify-access-token";
-import {
-  mapCognitoClaimsToUser,
-  type CognitoAccessTokenClaims,
-} from "@entities/user/lib/mappers";
+import { mapCognitoClaimsToUser } from "@entities/user/lib/mappers";
 import { makeSession, type Session } from "@entities/user/model/sessions";
 
-/**
- * Obtiene la sesión desde el access token httpOnly (server-side).
- * - Decodifica el payload JWT para extraer claims de rol (cognito:groups).
- * - Si el token falta/expiró/es inválido, retorna sesión no autenticada.
- */
-export async function getServerSession(): Promise<Session> {
-  const env = serverEnv();
-  const jar = await cookies();
-  const raw = jar.get(env.cookies.accessName)?.value;
+type ServerSession = Session & { membershipUnavailable?: true };
+const unavailable: ServerSession = { user: null, authenticated: false, membershipUnavailable: true };
 
+export const getServerSession = cache(async function getServerSession(): Promise<ServerSession> {
+  const jar = await cookies();
+  const raw = jar.get(serverEnv().cookies.accessName)?.value;
   if (!raw) return makeSession(null);
 
-  // La firma se verifica contra el JWKS del pool: el rol del usuario sale de
-  // estos claims y antes se aceptaban sin comprobar nada.
   const result = await verifyAccessToken(raw);
-  if (!result.ok) return makeSession(null);
+  if (!result.ok || !result.claims?.sub) return makeSession(null);
 
   try {
-    const user = mapCognitoClaimsToUser(
-      result.claims as unknown as CognitoAccessTokenClaims
-    );
-    return makeSession(user);
+    const base = PublicEnv.apiBaseUrl.replace(/\/$/, "");
+    const response = await fetch(`${base}/users?view=session`, {
+      headers: { Authorization: `Bearer ${raw}` },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(PublicEnv.httpTimeoutMs),
+    });
+    if (response.status === 401 || response.status === 403) return makeSession(null);
+    if (!response.ok) return unavailable;
+    const membership = await response.json();
+    if (membership.sub !== result.claims.sub ||
+      !["admin", "auditor", "qc_manager", "viewer"].includes(membership.role)) {
+      return makeSession(null);
+    }
+    const user = mapCognitoClaimsToUser(result.claims);
+    return makeSession({ ...user, role: membership.role });
   } catch {
-    return makeSession(null);
+    return unavailable;
   }
-}
+});

@@ -4,6 +4,8 @@
  * muestre exactamente lo que se va a imprimir.
  */
 
+export const MAX_REPORT_PHOTOS = 3;
+
 /** Importe con 2 decimales y separador de miles; ".00" se omite. */
 export function formatReportAmount(amount: number): string {
   const [intPart = "0", decPart = "00"] = amount.toFixed(2).split(".");

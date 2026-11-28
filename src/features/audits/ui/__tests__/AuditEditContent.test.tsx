@@ -20,6 +20,8 @@ const reviewDetailState = {
   isError: false,
 };
 const refetchReviewDetail = vi.fn();
+const updateAuditAnswer = vi.hoisted(() => vi.fn());
+vi.mock("@features/audits/lib/usecases/updateAuditAnswer", () => ({ updateAuditAnswer }));
 vi.mock("@features/audits/lib/hooks/useAuditReviewDetail", () => ({
   useAuditReviewDetail: () => ({
     data: reviewDetailState.data,
@@ -421,11 +423,39 @@ describe("AuditEditContent — comments", () => {
 });
 
 describe("AuditEditContent — save, approve and download", () => {
+  it("waits for confirmation from the worker before enabling approval", async () => {
+    reviewDetailState.data = makeReviewDetail({ recalculationId: "previous-capture" });
+    updateAuditAnswer.mockResolvedValue({ recalculation_id: "saved-capture" });
+    const { user, rerender } = await openReportTab();
+
+    await user.click(screen.getByRole("button", { name: "Recalculate findings" }));
+
+    expect(updateAuditAnswer).toHaveBeenCalledWith({ auditId: "audit-1", recalculate: true });
+    expect(await screen.findByText("Checking saved answers for missing findings…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    reviewDetailState.data = makeReviewDetail({ recalculationId: "saved-capture" });
+    rerender(<AuditEditContent id="audit-1" auditDetail={makeAuditDetail()} />);
+    expect(await screen.findByText("Findings are up to date.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["audits", "list"] });
+  });
+
+  it("keeps saved answers and report edits available after a queue failure", async () => {
+    updateAuditAnswer.mockRejectedValueOnce(new Error("Unavailable"));
+    const { user } = await openReportTab();
+    await user.click(screen.getByRole("button", { name: "Recalculate findings" }));
+    expect(await screen.findByText("Findings could not be recalculated. Please try again.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recalculate findings" })).toBeEnabled();
+    expect(screen.getByTestId("preview-editable")).toHaveTextContent("true");
+    expect(saveDrafts).not.toHaveBeenCalled();
+  });
+
   it("saves and discards the drafts from the banner", async () => {
     draftsState.isDirty = true;
     const { user } = await openReportTab();
 
     expect(screen.getByText("Changes detected — save to continue")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recalculate findings" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Save" }));
     await user.click(screen.getByRole("button", { name: "Discard" }));
 

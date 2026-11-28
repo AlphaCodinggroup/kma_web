@@ -48,9 +48,9 @@
   encoding every path parameter.
 - Preserve the upload proxy's safeguards (`app/api/uploads/proxy/route.ts`): host allowlist from
   `UPLOAD_PROXY_ALLOWED_HOSTS`, protocol check, no embedded credentials, and `redirect: "manual"`.
-- `verifyAccessToken` (`src/shared/auth/verify-access-token.ts`) is the only source of a verified
-  role; it fails closed in production when `COGNITO_JWKS_URL` is unset. Do not reintroduce decoding
-  a JWT without verifying it outside that documented non-production fallback.
+- Use `verifyAccessToken` to verify identity and `getServerSession` to read that subject’s current
+  role from Users. Keep permissions closed if the directory is unavailable. Production requires
+  `COGNITO_JWKS_URL` for token verification.
 - The audit state machine lives in the backend (`../kma-backend/domain/statemachine`); do
   not encode a different one here. QC editing requires `draft_report_in_review` and either an
   admin role or an auditor whose verified user ID matches the audit `created_by`; use

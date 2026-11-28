@@ -47,6 +47,7 @@ export type AuditFindingDTO = {
 };
 
 export type AuditReviewDTO = {
+  recalculation_id?: string;
   audit_id: string;
   flow_id: string;
   project_id?: string;
@@ -126,6 +127,7 @@ export const mapAuditFindingDTO = (dto: AuditFindingDTO): AuditFinding => {
 
 export const mapAuditReviewDTO = (dto: AuditReviewDTO): AuditReviewDetail => {
   return {
+    ...(dto.recalculation_id ? { recalculationId: dto.recalculation_id } : {}),
     auditId: dto.audit_id,
     flowId: dto.flow_id,
     projectId: dto.project_id ?? "",

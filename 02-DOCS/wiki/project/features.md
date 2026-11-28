@@ -22,21 +22,30 @@ desajustes: [contexto del proyecto](../../../docs/agents/project-context.md#doma
 | Guardas | [`audit-edit-href.ts`](../../../src/features/audits/lib/audit-edit-href.ts) `isAllowedReturnPath` (anti open redirect); edición en `draft_report_in_review` para admin o auditor propietario mediante `canReviewAudit`; aprobación y reapertura sólo admin |
 | Dependencias cruzadas | importa `reports`, `flows`, `users` (violación conocida) |
 
-### Revisión y reporte: actualización del 2026-11-17
+### Revisión y reporte
 
 El GET mantiene fotos como cadenas y añade detalles individuales con referencia
 original y selección. La vista permite excluir todas las fotos o elegir hasta
-tres, y guarda referencias estables en lugar de URLs temporales. Los borradores
+tres. Si una revisión antigua trae más de tres fotos incluidas, empieza con las tres primeras
+marcadas. El selector mantiene todas las fotos y guarda su referencia original. Los borradores
 se conservan al fallar el guardado. Las medidas mantienen nombre, posición y
 slots legacy sin valor; cada medida se presenta junto a su barrera en vista
-previa y PDF. `quantity_present` distingue cero de ausencia. La agrupación usa
+previa y PDF cuando se puede identificar el origen. En filas antiguas se consultan la captura y
+la versión auditada del flow antes de asociar una medida a una barrera. `quantity_present` distingue cero de ausencia. La agrupación usa
 fuentes de captura, cuenta una cantidad compartida una vez y respeta overrides QC.
+
+En la lista **Audits**, abrí la auditoría antigua que figura con cero hallazgos aunque tenga
+respuestas NO. En **No Report Needed**, elegí **Open review**. Con la auditoría en revisión,
+abrí **Report** y pulsá
+**Recalculate findings**. Guardá o descartá primero los cambios pendientes. La consulta toma
+las respuestas guardadas y busca hallazgos omitidos. Esperá **Findings are up to date**,
+y comprobá la fila y sus datos. Si sos administrador, pulsá **Approve** para regenerar el
+PDF. Si sos el auditor propietario, podés pedir la aprobación a un administrador.
 
 La reapertura administrativa de Completed invalida la caché de reporte de esa
 auditoría y solicita revisión. Download queda inhabilitado durante revisión;
 volver a aprobar solicita un PDF consolidado nuevo. Los snapshots de otras
-auditorías no se borran. Las pruebas de las unidades están aprobadas; gate
-conjunto y recorrido real siguen pendientes en esta actualización.
+auditorías se conservan.
 
 ## auth (3 tests)
 
@@ -106,10 +115,14 @@ QC replica el PDF con [`report-format.ts`](../../../src/shared/lib/report-format
 
 `UsersTable`, `UsersMetrics`, `UsersSearchCard`, `CreateUserDialog`, hook `useUsersQuery`; repo
 [`users.repo.impl.ts`](../../../src/features/users/api/users.repo.impl.ts) (`/api/users`, el PATCH del BFF
-pasa a PUT en el backend). La página de usuarios no comprueba rol en servidor (INFERIDO: la barrera es el
-authorizer del backend; NO VERIFICADO).
+pasa a PUT en el backend). El servidor exige rol administrador para abrir User Management.
+Al cambiar el rol propio, la página y el menú reflejan los permisos vigentes.
 
 ## Comentarios
 
-No hay feature `comments` propia: viven en `audits` ([`audit-comments.repo.impl.ts`](../../../src/features/audits/api/audit-comments.repo.impl.ts),
-`CommentsSidebar`, hooks de comentarios) sobre `/api/comments*`; comentar exige `isAdmin` (UI).
+Los comentarios de revisión pertenecen a la fila del hallazgo. **Auditor Notes**, en **Questions & Answers**, muestra las notas de campo. **QC note**, en **Report**, es una nota aparte que se guarda al editar el hallazgo.
+
+1. Entrá como administrador, abrí una auditoría en revisión y elegí **Report**.
+2. Pulsá el globo **Comments** junto a un hallazgo. En **Add a comment**, escribí dos líneas, pulsá **Comment** y recargá la página. Al abrir el mismo globo deben aparecer las dos líneas.
+3. Pulsá el lápiz de tu comentario. Si dejás sólo espacios, **Comment** queda deshabilitado. Cerrá y volvé a abrir el panel para comprobar que conserva el texto anterior.
+4. La web completa los identificadores de auditoría y de fila. Por API, `POST /api/comments` devuelve 400 si falta `audit_id`, `step_id` o `content`; también si el contenido sólo tiene espacios. `PUT /api/comments/{id}` devuelve 400 para texto en blanco. El servidor conserva el texto válido recibido.

@@ -7,12 +7,12 @@ export const CREDENTIALS = {
 
 /** Todas las rutas de la aplicación que deben cargar autenticado. */
 export const APP_ROUTES = [
-  "/dashboard",
-  "/audits",
-  "/projects",
-  "/reports",
-  "/flows",
-  "/users",
+  ["/dashboard", "Dashboard"],
+  ["/audits", "Audits"],
+  ["/projects", "Projects"],
+  ["/reports", "Reports"],
+  ["/flows", "Flows"],
+  ["/users", "User Management"],
 ] as const;
 
 /**

@@ -11,7 +11,7 @@ export async function updateAuditAnswer(
   if (!input?.auditId?.trim()) {
     throw new Error("updateAuditAnswer: auditId is required");
   }
-  if (!input.answers?.length) {
+  if (!input.recalculate && !input.answers?.length) {
     throw new Error("updateAuditAnswer: answers is required");
   }
 
@@ -22,7 +22,7 @@ export async function updateAuditAnswer(
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ answers: input.answers }),
+      body: JSON.stringify(input.recalculate ? { recalculate: true } : { answers: input.answers }),
     }
   );
 

@@ -569,6 +569,29 @@ describe("mapAuditDetailDTOToDomain", () => {
     expect(result.facilityId).toBeNull();
   });
 
+  it.each([
+    ["https://files.test/photos/Entry%20door%231.jpg?signature=keep/this#fragment", "Entry door#1.jpg"],
+    ["s3://audit-bucket/Entry%202.jpg?version=1#part", "Entry 2.jpg"],
+    ["legacy/photo%20one.jpg?token=private#part", "photo one.jpg"],
+    ["folder/invalid%ZZ.jpg#fragment", "invalid%ZZ.jpg"],
+    ["https://files.test/?signature=secret", "photo-1"],
+  ])("uses only the photo filename as the label and preserves its URL", (url, name) => {
+    const detail = mapAuditDetailDTOToDomain(makeDetailDTO({
+      steps: [{ id: "F01", type: "Form", answer: { step_id: "F01", type: "Form", values: { photos: [url] } } }],
+    }));
+    expect(detail.questions[0].attachments[0]).toMatchObject({ name, url });
+  });
+
+  it("uses the supplied attachment filename before deriving a name from the path", () => {
+    const path = "folder/north%20door.png?signature=secret";
+    const question = mapAuditQuestionDTO({ id: "Q01", attachments: [
+      { id: "one", path, filename: "Survey photograph" }, { id: "two", path },
+    ] });
+    expect(question.attachments).toMatchObject([
+      { name: "Survey photograph", url: path }, { name: "north door.png", url: path },
+    ]);
+  });
+
   it("builds questions from steps, resolving answers by step_id", () => {
     const result = mapAuditDetailDTOToDomain(
       makeDetailDTO({

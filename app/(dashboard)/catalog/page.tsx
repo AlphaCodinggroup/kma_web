@@ -1,8 +1,10 @@
+import { SessionUnavailable } from "@processes/auth/session-unavailable";
 import { getServerSession } from "@processes/auth/session";
 import CatalogManager from "@features/catalog/ui/CatalogManager";
 
 export default async function CatalogPage() {
   const session = await getServerSession();
+  if (session.membershipUnavailable) return <SessionUnavailable />;
   if (
     !session.authenticated ||
     !session.user ||

@@ -79,6 +79,7 @@ async function readBody(req: NextRequest): Promise<unknown> {
 
 async function handle(req: NextRequest, context: Context) {
   const session = await getServerSession();
+  if (session.membershipUnavailable) return error("Account permissions are temporarily unavailable", 503);
   if (!session.authenticated || !session.user)
     return error("Unauthorized", 401);
   if (!["admin", "administrator"].includes(session.user.role))

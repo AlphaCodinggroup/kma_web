@@ -42,6 +42,7 @@ export interface AuditFinding {
  * Detalle de revisión de una auditoría para QC.
  */
 export interface AuditReviewDetail {
+  recalculationId?: string;
   auditId: string;
   flowId: string;
   projectId: string;

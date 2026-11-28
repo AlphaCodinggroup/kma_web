@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import AppShell from "@widgets/shell/AppShell";
 import { Suspense } from "react";
 import AuthGuard from "@processes/auth/guard"
+import { SessionUnavailable } from "@processes/auth/session-unavailable";
 import { getServerSession } from "@processes/auth/session";
 import QueryProvider from "@shared/providers/query-provider";
+import { SessionRoleSync } from "@processes/auth/session-role-sync";
 import { AuthProvider } from "@processes/auth/context";
 
 export const dynamic = "force-dynamic";
@@ -18,12 +20,14 @@ export const metadata: Metadata = {
 
 const PrivateLayout = async ({ children }: PrivateLayoutProps) => {
   const session = await getServerSession();
+  if (session.membershipUnavailable) return <SessionUnavailable />;
   const user = session.user;
 
   return (
     <AuthGuard>
       <AuthProvider session={session}>
-        <QueryProvider>
+        <SessionRoleSync user={session.user} />
+        <QueryProvider key={JSON.stringify([session.user?.id, session.user?.role])}>
           <Suspense>
             <AppShell role={user?.role} userName={user?.name}>{children}</AppShell>
           </Suspense>

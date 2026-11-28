@@ -16,8 +16,8 @@ import { updateAuditAnswer } from "../updateAuditAnswer";
 const fetchMock = vi.fn();
 
 function makeInput(
-  overrides: Partial<UpdateAuditAnswerInput> = {}
-): UpdateAuditAnswerInput {
+  overrides: Partial<Extract<UpdateAuditAnswerInput, { answers: unknown }>> = {}
+): Extract<UpdateAuditAnswerInput, { answers: unknown }> {
   return {
     auditId: "audit-1",
     answers: [{ step_id: "step-1", type: "Question", answer: "YES" }],
@@ -79,6 +79,18 @@ describe("updateAuditAnswer", () => {
       "/api/audits-review/audit%2F1%202/answers",
       expect.anything()
     );
+  });
+
+  it("queues recalculation without sending an answers field", async () => {
+    const result = { ...makeResult(), recalculation_id: "saved-capture" };
+    fetchMock.mockResolvedValue(fakeResponse(true, () => Promise.resolve(result)));
+
+    await expect(updateAuditAnswer({ auditId: "audit-1", recalculate: true })).resolves.toEqual(result);
+    expect(fetchMock).toHaveBeenCalledWith("/api/audits-review/audit-1/answers", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recalculate: true }),
+    });
   });
 
   // Sin las guardas, un auditId vacio pegaba en "/api/audits-review//answers" y

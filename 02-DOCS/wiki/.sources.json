@@ -155,8 +155,8 @@
     },
     {
       "path": "02-DOCS/wiki/project/auth-and-session.md",
-      "hash": "1199fb2f986833f84a9c3b72c61f1443d06c3e1ee655d1ce4518b6eefbdc3cf6",
-      "size": 5148,
+      "hash": "bbcbb4b54ea1eb60fd4d8ef00d5a9bf6754e2d73419c58e7c80bc6fc56593469",
+      "size": 4841,
       "format": "md",
       "topic": "02-DOCS/wiki/project",
       "status": "indexed"
@@ -195,8 +195,8 @@
     },
     {
       "path": "02-DOCS/wiki/project/features.md",
-      "hash": "e4bf056a70b4f6d365741477af5b99537c11222c5f2bd1fe383e3a983dea07a6",
-      "size": 9771,
+      "hash": "3b87a9a9c89146aa42b93ad170ae1e7abe938d800117227f274176b07746adc4",
+      "size": 11233,
       "format": "md",
       "topic": "02-DOCS/wiki/project",
       "status": "indexed"
@@ -211,8 +211,8 @@
     },
     {
       "path": "02-DOCS/wiki/project/routes-and-bff.md",
-      "hash": "7e5d456d609446c7936d496bac61be5d9e2563361c68746c3998b0225b850ee1",
-      "size": 8711,
+      "hash": "218d4712de166dc8648d6f04a2012afac7622cc962485e0f5a2f27aee8f938af",
+      "size": 9111,
       "format": "md",
       "topic": "02-DOCS/wiki/project",
       "status": "indexed"
@@ -4019,8 +4019,8 @@
     },
     {
       "path": "AGENTS.md",
-      "hash": "3a4cdc66e65ca603696bb6c8dd4c6b7bea93d6758c8c46406bb61e4390a88ab8",
-      "size": 17178,
+      "hash": "ae81904b0bf7673d7b6a99094b5ff95ecd0c8f6855e9a4f9fced5942170446d5",
+      "size": 17144,
       "format": "md",
       "topic": "raíz",
       "status": "indexed"
@@ -4043,16 +4043,16 @@
     },
     {
       "path": "docs/agents/project-context.md",
-      "hash": "d401087e89adab498955bcb84ec351f2f185cd5eea2855fbae48e091fc693148",
-      "size": 13458,
+      "hash": "dd8802414df540bc3373a7d6d01bda8a0176faa7ebd1fd35a85f1ad5eeaa7ae3",
+      "size": 13284,
       "format": "md",
       "topic": "docs/agents",
       "status": "indexed"
     },
     {
       "path": "docs/architecture/auth.md",
-      "hash": "dc325235beeb8e0096474720816e1e6ed9eb404839400a07a640619290db391d",
-      "size": 3914,
+      "hash": "42f515de6f863914726f67f0574ebe9d99a668f331ad0dd26e7dbe0d1fea25e1",
+      "size": 4693,
       "format": "md",
       "topic": "docs/architecture",
       "status": "indexed"

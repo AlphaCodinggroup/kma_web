@@ -157,11 +157,23 @@ const toSeverity = (raw?: string | null): ReportSeverity => {
   return "low";
 };
 
+function attachmentFileName(location: string, fallback: string): string {
+  const path = location.split(/[?#]/, 1)[0].replace(/^(?:[a-z][a-z\d+.-]*:)?\/\/[^/]+/i, "");
+  const segment = path.split("/").pop();
+  if (!segment) return fallback;
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 const mapAttachmentDTO = (dto: AuditAttachmentDTO): AuditAttachment => {
+  const url = dto.url ?? dto.path ?? "";
   return {
     id: dto.id,
-    name: dto.name ?? dto.filename ?? "Attachment",
-    url: dto.url ?? dto.path ?? "",
+    name: emptyToNull(dto.name) ?? emptyToNull(dto.filename) ?? attachmentFileName(url, "Attachment"),
+    url,
     mime: dto.mime ?? dto.content_type ?? null,
   };
 };
@@ -271,7 +283,7 @@ function toAttachmentsFromPhotos(
     .filter((p): p is string => typeof p === "string" && p.length > 0)
     .map((p, idx) => ({
       id: `${code ?? "photo"}-${idx}`,
-      name: p.split("/").pop() || `photo-${idx + 1}`,
+      name: attachmentFileName(p, `photo-${idx + 1}`),
       url: p,
       mime: null,
     }));

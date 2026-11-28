@@ -34,14 +34,14 @@ Guía: [alcance y automatización](harness/second-brain.md).
 - [02-DOCS/wiki/harness/vscode.md](<../../02-DOCS/wiki/harness/vscode.md>) — md, 1617 bytes.
 ## 02-DOCS/wiki/project
 
-- [02-DOCS/wiki/project/auth-and-session.md](<../../02-DOCS/wiki/project/auth-and-session.md>) — md, 5148 bytes.
+- [02-DOCS/wiki/project/auth-and-session.md](<../../02-DOCS/wiki/project/auth-and-session.md>) — md, 4841 bytes.
 - [02-DOCS/wiki/project/changes-2026-10-29.md](<../../02-DOCS/wiki/project/changes-2026-10-29.md>) — md, 9160 bytes.
 - [02-DOCS/wiki/project/design-system-and-ui.md](<../../02-DOCS/wiki/project/design-system-and-ui.md>) — md, 6657 bytes.
 - [02-DOCS/wiki/project/dev-test-and-deploy.md](<../../02-DOCS/wiki/project/dev-test-and-deploy.md>) — md, 5387 bytes.
 - [02-DOCS/wiki/project/environments.md](<../../02-DOCS/wiki/project/environments.md>) — md, 3142 bytes.
-- [02-DOCS/wiki/project/features.md](<../../02-DOCS/wiki/project/features.md>) — md, 9771 bytes.
+- [02-DOCS/wiki/project/features.md](<../../02-DOCS/wiki/project/features.md>) — md, 11233 bytes.
 - [02-DOCS/wiki/project/overview.md](<../../02-DOCS/wiki/project/overview.md>) — md, 5604 bytes.
-- [02-DOCS/wiki/project/routes-and-bff.md](<../../02-DOCS/wiki/project/routes-and-bff.md>) — md, 8711 bytes.
+- [02-DOCS/wiki/project/routes-and-bff.md](<../../02-DOCS/wiki/project/routes-and-bff.md>) — md, 9111 bytes.
 ## 02-DOCS/wiki/sdd
 
 - [02-DOCS/wiki/sdd/constitution.md](<../../02-DOCS/wiki/sdd/constitution.md>) — md, 5112 bytes.
@@ -561,10 +561,10 @@ Guía: [alcance y automatización](harness/second-brain.md).
 - [02-DOCS/wiki/sdd/verifications/mitigation-qa-2026-10-23.md](<../../02-DOCS/wiki/sdd/verifications/mitigation-qa-2026-10-23.md>) — md, 7384 bytes.
 ## docs/agents
 
-- [docs/agents/project-context.md](<../../docs/agents/project-context.md>) — md, 13458 bytes.
+- [docs/agents/project-context.md](<../../docs/agents/project-context.md>) — md, 13284 bytes.
 ## docs/architecture
 
-- [docs/architecture/auth.md](<../../docs/architecture/auth.md>) — md, 3914 bytes.
+- [docs/architecture/auth.md](<../../docs/architecture/auth.md>) — md, 4693 bytes.
 ## public/fonts
 
 - [public/fonts/albert-sans-OFL.txt](<../../public/fonts/albert-sans-OFL.txt>) — txt, 4390 bytes.
@@ -574,7 +574,7 @@ Guía: [alcance y automatización](harness/second-brain.md).
 - [public/fonts/source-sans-3-OFL.txt](<../../public/fonts/source-sans-3-OFL.txt>) — txt, 4579 bytes.
 ## raíz
 
-- [AGENTS.md](<../../AGENTS.md>) — md, 17178 bytes.
+- [AGENTS.md](<../../AGENTS.md>) — md, 17144 bytes.
 - [CLAUDE.md](<../../CLAUDE.md>) — md, 356 bytes.
 - [README.md](<../../README.md>) — md, 4827 bytes.
 ## src/features/flows/ui

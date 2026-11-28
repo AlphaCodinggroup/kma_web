@@ -45,17 +45,14 @@ a backend limitation is documentation, not proof; check the backend before repea
   verifies the token against the JWKS and checks the issuer when `COGNITO_ISSUER` is set. It fails
   closed in production without `COGNITO_JWKS_URL`, and decodes unverified only outside production.
   Its only consumer is `getServerSession()` (`src/processes/auth/session.ts`), which builds the UI
-  `Session`; the BFF itself never verifies the token, it only forwards it as a bearer.
+  `Session`. The catalog BFF also checks this session before forwarding requests.
 - `CONFIRMED:` on the client, `src/shared/interceptors/auth.ts` handles a 401 from `/api/*` (except
   `/api/session` and `/api/session/refresh`) with a single shared `POST /api/session/refresh` call, a
   queue for concurrent 401s, and one retry; a second 401 triggers logout. Auth interceptor installs
   before the error interceptor (`src/shared/api/http.client.ts`) so it sees the raw status.
-- `CONFIRMED:` the role comes from the Cognito claim `cognito:groups`, parsed by
-  `src/shared/auth/cognito-groups.ts` to tolerate the array-or-`"[admin qc]"`-string shape API
-  Gateway can produce. `pickRole` (`src/entities/user/lib/mappers.ts`) falls through to the group
-  string for an unknown group (for example `qc`), which is outside the `Role` type
-  (`src/entities/user/model/sessions.ts`). `isAdmin` is the only capability flag used in the UI; the
-  BFF enforces no role.
+- La sesión consulta el rol vigente de su titular en Users. Una cuenta abierta comprueba los
+  cambios al navegar, al volver a la pestaña y cada minuto visible. Si la consulta falla por
+  una caída temporal, la web ofrece **Retry**. Ver [autenticación](../architecture/auth.md).
 
 ## Domain and contracts
 
@@ -125,7 +122,7 @@ a backend limitation is documentation, not proof; check the backend before repea
 ## BFF and upload proxy
 
 - `CONFIRMED:` every `app/api/**` handler requires the access cookie and returns 401 without it,
-  except `POST /api/session` and `POST /api/session/refresh`. None enforces a role; see
+  except `POST /api/session` and `POST /api/session/refresh`. The catalog BFF requires an administrator. See
   [auth and session](#auth-and-session).
 - `INFERRED (possible gap):` `pathSegment`'s `encodeURIComponent` does not stop `".."`
   (`encodeURIComponent("..")` is still `".."`), so a crafted id segment could reach a different
@@ -177,8 +174,8 @@ a backend limitation is documentation, not proof; check the backend before repea
 - The BFF invariants in `AGENTS.md` (allowlisted forwarding, `numericQuery`, `pathSegment`, body
   validated before the upstream call) exist because `backend-proxy.ts`'s own comment documents that
   30 hand-written route handlers had already diverged from each other before it existed.
-- The role/authorization invariant exists because the BFF and the UI enforce nothing beyond hiding
-  controls; see [auth and session](#auth-and-session).
+- El backend comprueba rol y propiedad. Las pantallas y el BFF de catálogo aplican los permisos
+  de la sesión vigente. Ver [autenticación](#auth-and-session).
 - The "report is per project" invariant exists because `ProjectDetailView.tsx` and
   `useReportsListQuery` both rely on backend-side dedup by project, not on any per-audit report
   concept in the frontend model.

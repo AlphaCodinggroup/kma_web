@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import type { CatalogItemsPage } from "../src/entities/catalog/model/catalog";
 import { login } from "./fixtures";
 
 /**
@@ -154,10 +155,15 @@ test.describe("Flujo de reporte por la interfaz", () => {
     if (!fixture) return;
     const { token, auditId, projectId, facilityId } = fixture;
     fixture = undefined;
-    for (const path of [`audits/${auditId}`, `facilities/${facilityId}`, `projects/${projectId}`]) {
-      const response = await request.delete(`${GATEWAY_URL}/api/${path}`, { headers: { Authorization: `Bearer ${token}` } });
-      expect([200, 204, 404], `Clean up this test's ${path}`).toContain(response.status());
-    }
+    const headers = { Authorization: `Bearer ${token}` };
+    const audit = await request.delete(`${GATEWAY_URL}/api/audits/${auditId}`, { headers });
+    expect(audit.status()).toBe(204);
+    // Soft-deleting an audit preserves its link to the facility.
+    const facility = await request.delete(`${GATEWAY_URL}/api/facilities/${facilityId}`, { headers });
+    expect(facility.status()).toBe(400);
+    expect(await facility.json()).toMatchObject({ message: "facility has associated audits and cannot be deleted" });
+    const project = await request.delete(`${GATEWAY_URL}/api/projects/${projectId}`, { headers });
+    expect(project.status()).toBe(204);
   });
 
   test("de la auditoría enriquecida al PDF", async ({ page, request }, testInfo) => {
@@ -182,6 +188,8 @@ test.describe("Flujo de reporte por la interfaz", () => {
     await expect(page.getByTestId("tab-questions")).toBeVisible();
     const photograph = page.getByRole("img", { name: "photo.jpg", exact: true });
     await expect(photograph).toBeVisible();
+    await expect(page.getByText("photo.jpg", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open photograph photo.jpg", exact: true })).toBeVisible();
     await expect.poll(() => photograph.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 
     // La pestaña de reporte muestra los hallazgos enriquecidos, con el texto
@@ -193,9 +201,28 @@ test.describe("Flujo de reporte por la interfaz", () => {
       page.getByText(/not located on an accessible route/i).first()
     ).toBeVisible({ timeout: 30_000 });
 
-    // Un solo barrier con cantidad 2 y costo unitario 1250, con el formato
-    // del PDF: "$2,500" en la fila y en el total de la facility.
-    await expect(page.getByTestId("report-total")).toContainText("$2,500");
+    const catalog = await page.request.get("/api/catalog/items?barrier_id=CR-B01");
+    expect(catalog.status()).toBe(200);
+    const { items }: CatalogItemsPage = await catalog.json();
+    const rows = items.filter(item => item.barrier_id === "CR-B01");
+    expect(rows).toHaveLength(1);
+    const entry = rows[0];
+    if (entry.cost === null || entry.cost <= 0) throw new Error("CR-B01 must have a positive catalog cost");
+    const unitCost = entry.cost;
+    const currency = (amount: number) => amount.toLocaleString("en-US", {
+      style: "currency", currency: "USD",
+    }).replace(/\.00$/, "");
+    const review = await request.get(`${GATEWAY_URL}/api/audits-review/${auditId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(review.status()).toBe(200);
+    expect((await review.json()).findings).toMatchObject([{
+      question_code: "CR-B01", mitigation_id: entry.mitigation_id, quantity: 2, cost: unitCost, total_cost: 2 * unitCost,
+    }]);
+    const quantity = page.getByRole("spinbutton", { name: "Quantity of finding 1", exact: true });
+    await expect(quantity).toHaveValue("2");
+    const total = page.getByTestId("report-total");
+    await expect(total).toHaveText(`TOTAL FOR FACILITY: ${currency(2 * unitCost)}`);
 
     // Los comentarios se guardan junto al hallazgo antes de cerrar su panel.
     await page.getByRole("button", { name: "Comments on finding 1" }).click();
@@ -205,7 +232,6 @@ test.describe("Flujo de reporte por la interfaz", () => {
     await page.getByRole("button", { name: "Close comments panel" }).click();
 
     // El guardado persiste antes de aprobar y habilita las acciones al completarse.
-    const quantity = page.getByRole("spinbutton", { name: "Quantity of finding 1", exact: true });
     await quantity.fill("3");
     await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
     // La etiqueta pasa a Saving… antes de terminar: esperar la respuesta real
@@ -218,7 +244,7 @@ test.describe("Flujo de reporte por la interfaz", () => {
     expect((await savedFindingResponse).ok()).toBeTruthy();
     await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden();
-    await expect(page.getByTestId("report-total")).toContainText("$3,750");
+    await expect(total).toHaveText(`TOTAL FOR FACILITY: ${currency(3 * unitCost)}`);
     await page.reload();
     await expect(page.getByTestId("tab-report")).toHaveAttribute("aria-selected", "true");
     await expect(quantity).toHaveValue("3");
@@ -335,6 +361,15 @@ test.describe("Flujo de reporte por la interfaz", () => {
     await expect(
       page.getByRole("heading", { name: /no report needed/i })
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/all answers are compliant/i)).toBeVisible();
+    const notice = page.getByRole("dialog", { name: "No Report Needed" });
+    await expect(notice).toContainText("This audit has no saved findings.");
+    const report = await request.get(`${GATEWAY_URL}/api/reports/${auditId}`, { headers: auth });
+    expect(report.status()).toBe(200);
+    expect(await report.json()).toMatchObject({ id: auditId, status: "draft_report_pending_review", report_url: null });
+    await notice.getByRole("button", { name: "Open review", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/audits/${auditId}/edit`), { timeout: 90_000 });
+    await page.getByTestId("tab-report").click();
+    await expect(page.getByRole("button", { name: "Recalculate findings" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
   });
 });

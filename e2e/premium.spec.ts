@@ -124,6 +124,7 @@ test("all screens reflow at 320px and the CSS viewport of 200 percent zoom", asy
 
 for (const theme of ["light", "dark"]) {
   test(`automated accessibility of all screens in ${theme}`, async ({ page }, testInfo) => {
+    test.setTimeout(240_000);
     const reports: { screen: string; width: number; violations: unknown[] }[] = [];
     await page.goto("/login");
     await page.getByRole("combobox", { name: "Appearance" }).selectOption(theme);
@@ -148,6 +149,7 @@ for (const theme of ["light", "dark"]) {
     const reportPath = testInfo.outputPath(`accessibility-${theme}.json`);
     await writeFile(reportPath, JSON.stringify(reports, null, 2));
     await testInfo.attach(`accessibility-${theme}`, { path: reportPath, contentType: "application/json" });
+    expect(reports).toHaveLength(33);
     expect(reports.filter(report => report.violations.length)).toEqual([]);
   });
 }

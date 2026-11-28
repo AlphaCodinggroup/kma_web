@@ -150,7 +150,7 @@ const AuditsPage: React.FC = () => {
           </div>
         )}
       </section>
-      <NoReportNeededModal open={noReportNeeded.open} onOpenChange={noReportNeeded.onOpenChange} />
+      <NoReportNeededModal {...noReportNeeded} />
       <ConfirmDialog
         open={Boolean(pendingDelete)}
         onOpenChange={open => { if (!open && !deleting.current) setPendingDelete(null); }}
