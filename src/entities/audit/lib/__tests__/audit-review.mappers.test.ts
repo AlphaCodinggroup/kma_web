@@ -95,6 +95,22 @@ describe("mapAuditFindingDTO", () => {
     expect(result.photos).toEqual([{ url: "https://cdn/a.jpg", includeInReport: true }]);
   });
 
+  it.each([
+    [{ cost: null, total_cost: null, quantity: 0 }, null, null],
+    [{ cost: 0, total_cost: 0, quantity: 2 }, 0, 0],
+    [{ cost: 12, total_cost: 0, calculated_cost: 24, quantity: 0 }, 12, 0],
+    [{ cost: null, total_cost: null, calculated_cost: 175 }, null, null],
+    [{ cost: 25, quantity: 2 }, 25, 50],
+    [{ calculated_cost: 175 }, null, 175],
+    [{ cost: 0, quantity: 0 }, 0, 0],
+    [{ cost: 0, quantity_present: false }, 0, 0],
+    [{ cost: 0, total_cost: null, quantity: 0 }, null, null],
+  ] as const)("distinguishes a priced zero from an absent cost (%j)", (input, unit, total) => {
+    const finding = mapAuditFindingDTO(makeFindingDTO(input));
+    expect(finding.unitCost).toBe(unit);
+    expect(finding.calculatedCost).toBe(total);
+  });
+
   it("uses null or empty lists when the optional fields are absent", () => {
     expect(mapAuditFindingDTO(makeFindingDTO())).toEqual({
       questionCode: "Q1",

@@ -25,7 +25,7 @@ export interface ReportPreviewDrafts {
   setDraft: (key: string, patch: Partial<FindingDraft>) => void;
   errorOf: (key: string) => string | null;
   measurementErrorOf: (key: string, index: number) => string | null;
-  costOf: (finding: AuditFinding) => number;
+  costOf: (finding: AuditFinding) => number | null;
   photoErrorOf?: (key: string) => string | null;
 }
 
@@ -59,7 +59,7 @@ const ReportPreview: React.FC<ReportPreviewProps> = ({
   canComment,
   onAddComment,
 }) => {
-  const total = findings.reduce((sum, finding) => sum + drafts.costOf(finding), 0);
+  const total = findings.reduce((sum, finding) => sum + (drafts.costOf(finding) ?? 0), 0);
 
   return (
     <div
@@ -157,6 +157,7 @@ function FindingRows({
   const draftQuantity = Number(draft.quantity);
   const notes = draft.notes;
   const rowLabel = `finding ${index + 1}`;
+  const cost = drafts.costOf(finding);
 
   return (
     <>
@@ -318,7 +319,7 @@ function FindingRows({
         </td>
 
         <td className={cn(cell, "text-right")} data-testid={`report-cost-${code}`}>
-          {formatReportCurrency(drafts.costOf(finding))}
+          {cost === null ? null : formatReportCurrency(cost)}
         </td>
       </tr>
 

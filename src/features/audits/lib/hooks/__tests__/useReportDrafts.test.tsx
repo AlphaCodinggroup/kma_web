@@ -130,7 +130,7 @@ describe("useReportDrafts — live cost", () => {
     const { result } = setup();
 
     expect(result.current.costOf(findings[0]!)).toBe(300);
-    expect(result.current.costOf(makeFinding({ calculatedCost: null }))).toBe(0);
+    expect(result.current.costOf(makeFinding({ calculatedCost: null, unitCost: null }))).toBeNull();
   });
 
   it("multiplies the draft quantity by the unit cost", () => {
@@ -153,13 +153,44 @@ describe("useReportDrafts — live cost", () => {
     expect(result.current.costOf(findings[0]!)).toBe(expected);
   });
 
+  it("keeps the persisted total when only notes or measurement fields change", () => {
+    const historic = makeFinding({ unitCost: 100, calculatedCost: 175 });
+    const { result } = setup([historic]);
+
+    act(() => result.current.setDraft("Q-1", { notes: "Edited notes" }));
+
+    expect(result.current.costOf(historic)).toBe(175);
+  });
+
+  it("computes a zero draft total when the saved unit price is explicitly zero", () => {
+    const free = makeFinding({ unitCost: 0, calculatedCost: 0 });
+    const { result } = setup([free]);
+
+    act(() => result.current.setDraft("Q-1", { quantity: "4" }));
+
+    expect(result.current.costOf(free)).toBe(0);
+  });
+
+  it("leaves the cost blank when changing the quantity of a historic amount without a saved rate", () => {
+    const historic = makeFinding({ unitCost: null, calculatedCost: 175 });
+    const { result } = setup([historic]);
+
+    expect(result.current.costOf(historic)).toBe(175);
+
+    act(() => result.current.setDraft("Q-1", { notes: "Edited notes" }));
+    expect(result.current.costOf(historic)).toBe(175);
+
+    act(() => result.current.setDraft("Q-1", { quantity: "4" }));
+    expect(result.current.costOf(historic)).toBeNull();
+  });
+
   it("prints no cost without a unit cost", () => {
-    const withoutCost = makeFinding({ unitCost: null });
+    const withoutCost = makeFinding({ unitCost: null, calculatedCost: null });
     const { result } = setup([withoutCost]);
 
     act(() => result.current.setDraft("Q-1", { quantity: "4" }));
 
-    expect(result.current.costOf(withoutCost)).toBe(0);
+    expect(result.current.costOf(withoutCost)).toBeNull();
   });
 });
 

@@ -204,16 +204,14 @@ export function useReportDrafts(auditId: string, findings: readonly AuditFinding
   const hasErrors =
     Object.keys(errors.quantity).length > 0 || Object.keys(errors.measurements).length > 0 || Object.keys(errors.photos).length > 0;
 
-  /** Costo que se va a imprimir: cantidad × costo unitario mientras se edita. */
   const costOf = useCallback(
-    (finding: AuditFinding): number => {
+    (finding: AuditFinding): number | null => {
       const draft = drafts[keyOf(finding)];
-      if (!draft) return finding.calculatedCost ?? 0;
-      const quantity = parseQuantity(draft.quantity);
-      if (quantity === null || Number.isNaN(quantity)) return finding.calculatedCost ?? 0;
-      return quantity > 0 && (finding.unitCost ?? 0) > 0
-        ? quantity * (finding.unitCost as number)
-        : 0;
+      const quantity = draft ? parseQuantity(draft.quantity) : null;
+      if (quantity === null || Number.isNaN(quantity) || quantity < 0 || quantity === finding.quantity) {
+        return finding.calculatedCost;
+      }
+      return finding.unitCost === null || finding.unitCost < 0 ? null : quantity * finding.unitCost;
     },
     [drafts, keyOf]
   );

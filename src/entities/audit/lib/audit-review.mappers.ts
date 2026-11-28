@@ -44,6 +44,7 @@ export type AuditFindingDTO = {
   photos?: FindingPhotoDTO[] | null;
   photo_details?: Exclude<FindingPhotoDTO, string>[] | null;
   calculated_cost?: number | null;
+  total_cost?: number | null;
 };
 
 export type AuditReviewDTO = {
@@ -103,6 +104,21 @@ const mapMeasurement = (m: FindingMeasurementDTO): FindingMeasurement | null => 
 };
 
 export const mapAuditFindingDTO = (dto: AuditFindingDTO): AuditFinding => {
+  const quantity = dto.quantity_present === false ? null : toNumberOrNull(dto.quantity);
+  const savedTotal = toNumberOrNull(dto.calculated_cost);
+  const legacyUnitCost = toNumberOrNull(dto.cost);
+  const unitCost = dto.unit_cost !== undefined
+    ? toNumberOrNull(dto.unit_cost)
+    : legacyUnitCost === 0 && dto.total_cost === null ? null : legacyUnitCost;
+  const derivedTotal = unitCost === 0
+    ? 0
+    : unitCost !== null && unitCost > 0 && quantity !== null && quantity >= 0
+      ? unitCost * quantity
+      : null;
+  const calculatedCost = dto.total_cost !== undefined
+    ? toNumberOrNull(dto.total_cost)
+    : savedTotal ?? derivedTotal;
+
   return {
     questionCode: dto.question_code,
     answer: dto.answer,
@@ -111,8 +127,8 @@ export const mapAuditFindingDTO = (dto: AuditFindingDTO): AuditFinding => {
     ...(dto.barrier_details ? {barrierDetails: dto.barrier_details.map((barrier)=>({questionCode:barrier.question_code,barrierStatement:barrier.barrier_statement ?? null}))} : {}),
     proposedMitigation: dto.mitigation_statement ?? null,
     adasReference: dto.code_reference ?? null,
-    quantity: dto.quantity_present === false ? null : toNumberOrNull(dto.quantity),
-    unitCost: toNumberOrNull(dto.unit_cost ?? dto.cost),
+    quantity,
+    unitCost,
     unitOfMeasure: toTextOrNull(dto.unit_of_measure ?? dto.unit),
     measurements: (dto.measurements ?? [])
       .map(mapMeasurement)
@@ -121,7 +137,7 @@ export const mapAuditFindingDTO = (dto: AuditFindingDTO): AuditFinding => {
     photos: (dto.photo_details ?? dto.photos ?? [])
       .map(mapPhoto)
       .filter((p): p is FindingPhoto => p !== null),
-    calculatedCost: toNumberOrNull(dto.calculated_cost),
+    calculatedCost,
   };
 };
 

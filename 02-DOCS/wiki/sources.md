@@ -39,7 +39,7 @@ Guía: [alcance y automatización](harness/second-brain.md).
 - [02-DOCS/wiki/project/design-system-and-ui.md](<../../02-DOCS/wiki/project/design-system-and-ui.md>) — md, 6657 bytes.
 - [02-DOCS/wiki/project/dev-test-and-deploy.md](<../../02-DOCS/wiki/project/dev-test-and-deploy.md>) — md, 5387 bytes.
 - [02-DOCS/wiki/project/environments.md](<../../02-DOCS/wiki/project/environments.md>) — md, 3142 bytes.
-- [02-DOCS/wiki/project/features.md](<../../02-DOCS/wiki/project/features.md>) — md, 11233 bytes.
+- [02-DOCS/wiki/project/features.md](<../../02-DOCS/wiki/project/features.md>) — md, 11391 bytes.
 - [02-DOCS/wiki/project/overview.md](<../../02-DOCS/wiki/project/overview.md>) — md, 5604 bytes.
 - [02-DOCS/wiki/project/routes-and-bff.md](<../../02-DOCS/wiki/project/routes-and-bff.md>) — md, 9111 bytes.
 ## 02-DOCS/wiki/sdd
