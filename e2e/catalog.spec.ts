@@ -244,7 +244,8 @@ test('catalog CRUD, shared codes, export/import, conflicts, recovery and histori
     await restoreFixture(page.request, original, backup, ownsVersion);
   } catch (cleanupFailure) {
     if (primaryFailure === undefined) throw cleanupFailure;
-    throw new AggregateError([primaryFailure, cleanupFailure], 'Catalog test and fixture restoration failed');
+    const cause = primaryFailure instanceof Error ? primaryFailure : new Error(String(primaryFailure));
+    throw new Error(`Catalog fixture restoration also failed: ${String(cleanupFailure)}`, { cause });
   }
   if (primaryFailure !== undefined) throw primaryFailure;
 });
