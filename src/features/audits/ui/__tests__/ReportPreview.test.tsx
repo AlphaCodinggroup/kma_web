@@ -99,10 +99,16 @@ describe("ReportPreview — PDF layout", () => {
     expect(within(row).queryByText(/Unit Cost/)).toBeNull();
   });
 
-  it("omits the quantity line when there is none", () => {
-    renderPreview({ findings: [makeFinding({ quantity: 0 })] });
+  it("omits the quantity line when the capture is absent", () => {
+    renderPreview({ findings: [makeFinding({ quantity: null })] });
+    expect(within(screen.getByTestId("report-row-Q-1")).queryByText(/^Quantity:/)).toBeNull();
+  });
 
-    expect(screen.queryByText(/Quantity:/)).toBeNull();
+  it("prints an explicit zero quantity in the read-only row", () => {
+    renderPreview({ findings: [makeFinding({ quantity: 0, calculatedCost: 0 })] });
+
+    expect(within(screen.getByTestId("report-row-Q-1")).getByText("Quantity: 0")).toBeInTheDocument();
+    expect(screen.getByTestId("report-cost-Q-1")).toHaveTextContent("$0");
     expect(screen.getByText("Unit Cost: $833.33 EA")).toBeInTheDocument();
   });
 

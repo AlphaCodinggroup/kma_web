@@ -2,7 +2,7 @@
 
 import { canReviewAudit } from "@entities/audit/lib/audit-permissions";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@shared/lib/cn";
 import { useMediaQuery } from "@shared/lib/useMediaQuery";
 import { Modal, ModalContent, ModalTitle } from "@shared/ui/modal";
@@ -20,6 +20,7 @@ import { useAuditReviewDetail } from "../lib/hooks/useAuditReviewDetail";
 import { useUpdateAuditReviewStatus } from "../lib/hooks/useUpdateAuditReviewStatus";
 import { auditDetailKey } from "../lib/hooks/useAuditDetail";
 import { useReportDrafts } from "../lib/hooks/useReportDrafts";
+import { updateAuditAnswer } from "../lib/usecases/updateAuditAnswer";
 import { resolveAuditEvidence } from "../lib/resolve-audit-evidence";
 import type { AuditFinding } from "@entities/audit/model/audit-review";
 import { Loading } from "@shared/ui/Loading";
@@ -46,6 +47,9 @@ type CommentTarget = {
 
 // Estados en los que ya existe el PDF del proyecto.
 const REPORTED_STATUSES = new Set(["final_report_sent_to_client", "completed"]);
+const IN_REVIEW = "draft_report_in_review";
+const RECALCULATION_POLL_MS = 1_000;
+const RECALCULATION_TIMEOUT_MS = 60_000;
 
 const hasDownloadUrl = (url: string | null | undefined) =>
   Boolean(url && /^https?:\/\//.test(url));
@@ -59,6 +63,14 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
   const queryClient = useQueryClient();
   const { isAdmin, user } = useSession();
   const reopenReview = useUpdateAuditReviewStatus();
+  const [recalculationTimedOut, setRecalculationTimedOut] = useState(false);
+  const recalculate = useMutation({
+    mutationFn: async () => {
+      const result = await updateAuditAnswer({ auditId: id, recalculate: true });
+      if (!result.recalculation_id) throw new Error("Missing recalculation ID");
+      return result.recalculation_id;
+    },
+  });
   const [reopenError, setReopenError] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [tabValue, setInternalTab] = useUrlParameter("view", "questions");
@@ -76,15 +88,36 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
     isLoading,
     isError,
     refetch: refetchReviewDetail,
-  } = useAuditReviewDetail(id);
+  } = useAuditReviewDetail(id, {
+    refetchInterval: ({ state }) => (
+      recalculate.data && !recalculationTimedOut && state.data?.status === IN_REVIEW &&
+      state.data.recalculationId !== recalculate.data ? RECALCULATION_POLL_MS : false
+    ),
+  });
 
   const findings: AuditFinding[] = useMemo(
     () => reviewDetail?.findings ?? [],
     [reviewDetail?.findings]
   );
   const status = reviewDetail?.status;
-  const editable = canReviewAudit(isAdmin, user, auditDetail?.createdBy) && status === "draft_report_in_review";
+  const editable = canReviewAudit(isAdmin, user, auditDetail?.createdBy) && status === IN_REVIEW;
+  const recalculationComplete = Boolean(recalculate.data && reviewDetail?.recalculationId === recalculate.data);
+  const waitingForFindings = Boolean(editable && recalculate.data && !recalculationComplete && !recalculationTimedOut);
+  const recalculating = recalculate.isPending || waitingForFindings;
+  const recalculationUnconfirmed = recalculationTimedOut && !recalculationComplete;
   const drafts = useReportDrafts(id, findings);
+
+  useEffect(() => {
+    if (!waitingForFindings) return;
+    const timeout = window.setTimeout(() => setRecalculationTimedOut(true), RECALCULATION_TIMEOUT_MS);
+    return () => window.clearTimeout(timeout);
+  }, [waitingForFindings]);
+
+  useEffect(() => {
+    if (!recalculationComplete) return;
+    void queryClient.invalidateQueries({ queryKey: ["audits", "list"] });
+    void queryClient.invalidateQueries({ queryKey: auditDetailKey(id) });
+  }, [id, queryClient, recalculationComplete]);
 
   useEffect(() => {
     onDirtyChange?.(drafts.isDirty);
@@ -179,7 +212,7 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
             className="mb-4"
           />
           <AuditQuestionsList
-            editable={editable}
+            editable={editable && !recalculating}
             auditId={id}
             steps={auditDetail?.steps}
             items={questionsToRender}
@@ -208,7 +241,7 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
                   findings={findings}
                   facilityName={auditDetail?.facilityName ?? "Facility"}
                   location={auditDetail?.location}
-                  editable={editable}
+                  editable={editable && !recalculating}
                   drafts={drafts}
                   canComment={isAdmin}
                   onAddComment={handleOpenComments}
@@ -228,6 +261,10 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
 
           {reopenError && <p role="alert" className="mt-3 text-sm text-[var(--kma-danger)]">{reopenError}</p>}
           {downloadError && <p role="alert" className="mt-3 rounded-lg bg-[var(--kma-danger-bg)] p-3 text-sm text-[var(--kma-danger)]">{downloadError}</p>}
+          {recalculating && <p role="status" className="mt-3 text-sm">Checking saved answers for missing findings…</p>}
+          {recalculationComplete && <p role="status" className="mt-3 text-sm">Findings are up to date.</p>}
+          {recalculate.isError && <p role="alert" className="mt-3 text-sm text-[var(--kma-danger)]">Findings could not be recalculated. Please try again.</p>}
+          {recalculationUnconfirmed && <p role="alert" className="mt-3 text-sm text-[var(--kma-danger)]">Recalculation is taking longer than expected. Try again to check its progress.</p>}
           <ReportActionBar
             isDirty={drafts.isDirty}
             hasErrors={drafts.hasErrors}
@@ -235,12 +272,19 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
             saveError={drafts.saveError}
             onSave={() => void drafts.save()}
             onDiscard={drafts.discard}
-            canApprove={isAdmin && editable && findings.length > 0}
+            canApprove={isAdmin && editable && findings.length > 0 && !recalculating && !recalculationUnconfirmed}
             approving={approveFlow.isBusy}
             onApprove={() => void approveFlow.start()}
             canReopen={isAdmin && status === "completed"}
             reopening={reopenReview.isPending}
             onReopen={() => void handleReopen()}
+            {...(editable ? {
+              recalculating,
+              onRecalculate: () => {
+                setRecalculationTimedOut(false);
+                recalculate.mutate();
+              },
+            } : {})}
             canDownload={canDownload}
             downloading={Boolean(report) && downloadingId === report?.id}
             onDownload={handleDownload}

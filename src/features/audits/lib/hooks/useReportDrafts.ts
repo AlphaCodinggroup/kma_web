@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { AuditFinding } from "@entities/audit/model/audit-review";
 import type { UpdateAuditFindingInput } from "@entities/audit/model/audit-review-finding-update";
 import { updateAuditFinding } from "@features/audits/lib/usecases/updateAuditFinding";
+import { MAX_REPORT_PHOTOS } from "@shared/lib/report-format";
 import { auditReviewDetailKey } from "./useAuditReviewDetail";
 
 /**
@@ -18,12 +19,21 @@ export type FindingDraft = {
 
 const EMPTY_DRAFT: FindingDraft = { quantity: "", notes: "", measurements: [] };
 
-const toDraft = (finding: AuditFinding): FindingDraft => ({
-  quantity: finding.quantity === null ? "" : String(finding.quantity),
-  notes: finding.notes ?? "",
-  measurements: finding.measurements.map((measurement) => measurement.value === null ? "" : String(measurement.value)),
-  ...(finding.photos.length ? {photos:finding.photos.map((photo)=>photo.includeInReport)} : {}),
-});
+const toDraft = (finding: AuditFinding): FindingDraft => {
+  // Old reviews may mark every photo for inclusion. The PDF uses only the first three.
+  let selected = 0;
+  const photos = finding.photos.map((photo) => {
+    if (!photo.includeInReport || selected >= MAX_REPORT_PHOTOS) return false;
+    selected++;
+    return true;
+  });
+  return {
+    quantity: finding.quantity === null ? "" : String(finding.quantity),
+    notes: finding.notes ?? "",
+    measurements: finding.measurements.map((measurement) => measurement.value === null ? "" : String(measurement.value)),
+    ...(photos.length ? { photos } : {}),
+  };
+};
 
 const parseQuantity = (raw: string): number | null => {
   const trimmed = raw.trim();
@@ -178,8 +188,8 @@ export function useReportDrafts(auditId: string, findings: readonly AuditFinding
         const error = validateMeasurement(change.draft.measurements[index] ?? "");
         if (error) measurements[`${change.key}:${index}`] = error;
       }
-      if (change.photos && (change.draft.photos?.filter(Boolean).length ?? 0) > 3) {
-        photos[change.key] = "Choose up to 3 photos for the report";
+      if (change.photos && (change.draft.photos?.filter(Boolean).length ?? 0) > MAX_REPORT_PHOTOS) {
+        photos[change.key] = `Choose up to ${MAX_REPORT_PHOTOS} photos for the report`;
       }
     }
     return { quantity, measurements, photos };

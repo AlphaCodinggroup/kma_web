@@ -5,11 +5,13 @@ import { GET, POST } from "../route";
 
 const state = vi.hoisted(() => ({
   role: "admin" as string | null,
+  membershipUnavailable: false,
   token: "token" as string | undefined,
 }));
 vi.mock("@processes/auth/session", () => ({
   getServerSession: async () => ({
     authenticated: Boolean(state.role),
+    membershipUnavailable: state.membershipUnavailable,
     user: state.role ? { role: state.role } : null,
   }),
 }));
@@ -44,6 +46,7 @@ function call(
 }
 beforeEach(() => {
   state.role = "admin";
+  state.membershipUnavailable = false;
   state.token = "token";
   vi.stubGlobal(
     "fetch",
@@ -53,6 +56,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Catalog admin BFF", () => {
+  it("returns a retryable error without forwarding writes when role lookup fails", async () => {
+    state.role = null;
+    state.membershipUnavailable = true;
+    expect((await call("upload", file)).status).toBe(503);
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it.each([
     { origin: "https://evil.example", type: "application/json", status: 403 },
     { origin: "https://evil.example", type: "text/plain", status: 403 },

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AlertTriangle, CheckCircle2, Download, Loader2, Undo2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, Loader2, RefreshCw, Undo2 } from "lucide-react";
 import { Button } from "@shared/ui/controls";
 
 export interface ReportActionBarProps {
@@ -22,6 +22,8 @@ export interface ReportActionBarProps {
   canReopen?: boolean;
   reopening?: boolean;
   onReopen?: () => void;
+  recalculating?: boolean;
+  onRecalculate?: () => void;
 }
 
 const RETURN_TOOLTIP = "Returning an audit is currently unavailable";
@@ -46,6 +48,8 @@ const ReportActionBar: React.FC<ReportActionBarProps> = ({
   canReopen = false,
   reopening = false,
   onReopen,
+  recalculating = false,
+  onRecalculate,
 }) => {
   const blockedBySave = isDirty ? "Save your changes first" : undefined;
 
@@ -91,6 +95,19 @@ const ReportActionBar: React.FC<ReportActionBarProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-[var(--kma-muted)]">{isDirty ? "Unsaved report changes" : canDownload ? "Project PDF is ready" : canApprove ? "Review the findings before approval" : "Report actions depend on audit status"}</p>
         <div className="flex flex-wrap items-center gap-2">
+          {onRecalculate && (
+            <Button
+              fullWidth={false}
+              type="button"
+              onClick={onRecalculate}
+              disabled={isDirty || isSaving || approving || recalculating}
+              title={blockedBySave}
+              variant="secondary"
+            >
+              {recalculating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />}
+              Recalculate findings
+            </Button>
+          )}
           <Button fullWidth={false}
             type="button"
             onClick={onApprove}

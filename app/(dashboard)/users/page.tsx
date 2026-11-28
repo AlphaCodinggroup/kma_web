@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { errorMessage } from "@shared/lib/error-message";
 
 import { useUrlParameter } from "@shared/lib/useUrlParameter";
@@ -34,6 +35,7 @@ type CreateState = {
 };
 
 const UsersPage: React.FC = () => {
+  const router = useRouter();
   const [query, setQuery] = useUrlParameter("q");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserSummary | null>(null);
@@ -61,15 +63,11 @@ const UsersPage: React.FC = () => {
     );
   }, [users, query]);
 
-  // Las dependencias son `users` y no `users.length`: un cambio de rol no
-  // altera la cantidad de usuarios, así que los conteos por rol quedaban
-  // congelados después de editar uno. El rol de QC es el grupo "qc" de
-  // Cognito, no "qc_manager", así que esa métrica contaba siempre cero.
   const metrics = useMemo(
     () => ({
       totalUsers: users.length,
       auditors: users.filter((u) => u.role === "auditor").length,
-      qcManagers: users.filter((u) => u.role === "qc").length,
+      qcManagers: users.filter((u) => u.role === "qc" || u.role === "qc_manager").length,
       projectManagers: users.filter((u) => u.role === "admin").length,
     }),
     [users]
@@ -129,6 +127,7 @@ const UsersPage: React.FC = () => {
             role: values.role,
             ...(values.password ? { password: values.password } : {}),
           });
+          if (editingUser.role !== values.role) router.refresh();
         } else {
           await usersRepoImpl.createUser(values);
         }
@@ -144,7 +143,7 @@ const UsersPage: React.FC = () => {
         setCreateState((s) => ({ ...s, loading: false, error: msg }));
       }
     },
-    [refetch, editingUser]
+    [refetch, editingUser, router]
   );
 
   const handleCloseSuccess = () => {

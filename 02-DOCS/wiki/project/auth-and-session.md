@@ -14,7 +14,7 @@ verificado en código y añade lo que esos documentos no cubren.
 | Cliente | [`interceptors/auth.ts`](../../../src/shared/interceptors/auth.ts): un 401 de `/api/*` (salvo `/api/session` y `/refresh`) dispara un solo refresh compartido, cola de peticiones y un reintento; segundo fallo, logout. Se instala antes del interceptor de errores en [`http.client.ts`](../../../src/shared/api/http.client.ts) |
 | Logout | `DELETE /api/session`: `GlobalSignOut` best-effort y borrado de cookies siempre |
 | Guardia | [`AuthGuard`](../../../src/processes/auth/guard.tsx) (Server Component) solo comprueba que exista la cookie de acceso; no verifica el JWT |
-| Sesión de UI | [`getServerSession`](../../../src/processes/auth/session.ts) llama a `verifyAccessToken` y mapea los claims a `Session`; `AuthProvider` expone `isAdmin` (`admin` o `administrator`) |
+| Sesión de UI | [`getServerSession`](../../../src/processes/auth/session.ts) verifica el token y consulta en Users el rol actual de su titular. `SessionRoleSync` vuelve a consultar al navegar, recuperar el foco y cada minuto visible |
 
 ## Verificación del token
 
@@ -27,15 +27,8 @@ Su consumidor es `getServerSession`; `/catalog` y el layout de `/flows` usan esa
 
 ## Roles
 
-- Fuente: claim `cognito:groups`, parseado por [`cognito-groups.ts`](../../../src/shared/auth/cognito-groups.ts)
-  (acepta array o cadena `"[admin qc]"`).
-- `Role` = `administrator | admin | auditor | viewer` ([`sessions.ts`](../../../src/entities/user/model/sessions.ts));
-  precedencia `administrator > admin > auditor > viewer` en
-  [`mappers.ts`](../../../src/entities/user/lib/mappers.ts). Un grupo desconocido (p. ej. `qc`) pasa como texto
-  fuera del tipo (contexto del proyecto).
-- `/catalog` y su BFF mantienen su control administrativo; el layout servidor de `/flows` ahora
-  exige `admin`/`administrator` y oculta ese enlace a otros roles. Las lecturas GET compartidas
-  del backend se conservan; sus mutaciones requieren admin.
+- La sesión admite `admin`, `auditor`, `qc_manager` y `viewer`. El servidor compara el identificador del token con la respuesta de Users antes de exponer el rol.
+- User Management, Flows y Catalog exigen administrador en el servidor. Las lecturas compartidas de flows siguen disponibles por API. Durante un fallo temporal de Users la pantalla ofrece **Retry** y el BFF de catálogo devuelve 503.
 - En revisión, `canReviewAudit` permite admin o auditor con ID igual a `created_by`; las ediciones
   además exigen `draft_report_in_review`. Aprobar y reabrir Completed siguen sólo para admin. El
   BFF reenvía el bearer: backend comprueba rol/propiedad antes de abrir/leer revisión o escribir.

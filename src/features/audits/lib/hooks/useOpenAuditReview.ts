@@ -24,7 +24,7 @@ export function useOpenAuditReview(options: UseOpenAuditReviewOptions = {}) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingAuditId, setPendingAuditId] = useState<string | null>(null);
-  const [noReportNeededOpen, setNoReportNeededOpen] = useState(false);
+  const [noReportAudit, setNoReportAudit] = useState<Audit | null>(null);
 
   const { start: startSendForReview, sendResult } = useSendForReviewAudit({
     refetchIntervalMs: 5000,
@@ -36,7 +36,7 @@ export function useOpenAuditReview(options: UseOpenAuditReviewOptions = {}) {
     (audit: Audit, isCompliant?: boolean) => {
       if (!isAuditReviewAvailable(audit.status)) return;
       if (isCompliant) {
-        setNoReportNeededOpen(true);
+        setNoReportAudit(audit);
         return;
       }
       if (audit.status === "draft_report_pending_review") {
@@ -67,8 +67,13 @@ export function useOpenAuditReview(options: UseOpenAuditReviewOptions = {}) {
     openReview,
     editingId,
     noReportNeeded: {
-      open: noReportNeededOpen,
-      onOpenChange: setNoReportNeededOpen,
+      open: noReportAudit !== null,
+      onOpenChange: (open: boolean) => { if (!open) setNoReportAudit(null); },
+      onOpenReview: () => {
+        if (!noReportAudit) return;
+        setNoReportAudit(null);
+        openReview(noReportAudit);
+      },
     },
   };
 }

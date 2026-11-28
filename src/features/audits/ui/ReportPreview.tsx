@@ -7,6 +7,7 @@ import type { FindingDraft } from "@features/audits/lib/hooks/useReportDrafts";
 import { cn } from "@shared/lib/cn";
 import {
   formatMeasurementLine,
+  MAX_REPORT_PHOTOS,
   reportBarrierSections,
   formatQuantityValue,
   formatReportCurrency,
@@ -42,8 +43,6 @@ export interface ReportPreviewProps {
 // Anchos de columna del PDF (pdf_service.go).
 const COLUMN_WIDTHS = ["5.08%", "25.43%", "13.93%", "23.43%", "24.43%", "7.7%"];
 const HEADERS = ["#", "Barrier Statement", "Code", "Photo", "Proposed Mitigation", "Cost"];
-const MAX_PHOTOS = 3;
-
 const cell = "border border-black px-2 py-2 align-top";
 
 /**
@@ -148,7 +147,7 @@ function FindingRows({
     includeInReport: draft.photos?.[index] ?? photo.includeInReport,
   }));
   const printedPhotos = photos.filter((photo) => photo.includeInReport);
-  const shownPhotos = printedPhotos.slice(0, MAX_PHOTOS);
+  const shownPhotos = printedPhotos.slice(0, MAX_REPORT_PHOTOS);
   const notPrinted = finding.photos.length - shownPhotos.length;
   // El PDF sólo arma la mitigación con texto, costo unitario y cantidad.
   const hasMitigation =
@@ -237,7 +236,7 @@ function FindingRows({
         <td className={cell}>
           <div className="flex flex-col gap-2">
             {editable && photos.length > 0 ? (
-              <p className="text-xs text-gray-600">Choose up to 3 photos for the report.</p>
+              <p className="text-xs text-gray-600">Choose up to {MAX_REPORT_PHOTOS} photos for the report.</p>
             ) : null}
             {(editable ? photos : shownPhotos).map((photo, photoIndex) => (
               <div key={`${photo.url}#${photoIndex}`}>
@@ -308,7 +307,7 @@ function FindingRows({
                     <p className="text-xs text-amber-700">0 removes the cost</p>
                   ) : null}
                 </div>
-              ) : finding.quantity !== null && finding.quantity > 0 ? (
+              ) : finding.quantity !== null && finding.quantity >= 0 ? (
                 <p>Quantity: {formatQuantityValue(finding.quantity, unitLabel)}</p>
               ) : null}
               <p>{formatUnitCostLine(finding.unitCost as number, unitLabel)}</p>

@@ -5,13 +5,13 @@ export interface AnswerItemUpdate {
   values?: Record<string, unknown>;
 }
 
-export interface UpdateAuditAnswerInput {
-  auditId: string;
-  answers: AnswerItemUpdate[];
-}
+export type UpdateAuditAnswerInput =
+  | { auditId: string; answers: AnswerItemUpdate[]; recalculate?: never }
+  | { auditId: string; recalculate: true; answers?: never };
 
 export interface AuditAnswerUpdateResult {
   audit_id: string;
   status: string;
   message: string;
+  recalculation_id?: string;
 }

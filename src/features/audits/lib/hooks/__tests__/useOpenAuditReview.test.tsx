@@ -139,6 +139,14 @@ describe("useOpenAuditReview", () => {
     expect(result.current.editingId).toBe("audit-1");
   });
 
+  it("lets a reviewer open an audit with no saved findings", () => {
+    const { result } = renderHook(() => useOpenAuditReview());
+    act(() => result.current.openReview(makeAudit(), true));
+    act(() => result.current.noReportNeeded.onOpenReview());
+    expect(result.current.noReportNeeded.open).toBe(false);
+    expect(push).toHaveBeenCalledWith("/audits/audit-1/edit?auditor=jane");
+  });
+
   it("navigates once the send for review resolves, keeping the return path", async () => {
     const { result, rerender } = renderHook(() =>
       useOpenAuditReview({ returnTo: "/projects/project-1" })

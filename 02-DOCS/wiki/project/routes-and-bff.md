@@ -17,7 +17,7 @@ salvo donde se marque. Invariantes del proxy (401 sin cookie, `forwardQuery`, `n
 | `/audits/[id]/edit` | [`(standalone)/audits/[id]/edit`](../../../app/(standalone)/audits/[id]/edit/page.tsx) | `AuthGuard` en su `layout.tsx`, sin shell | edición QC: admin o auditor propietario y estado `draft_report_in_review`; aprobar/reabrir sólo admin |
 | `/reports` | [`reports/page.tsx`](../../../app/(dashboard)/reports/page.tsx) | `AuthGuard` | borrar solo `isAdmin` |
 | `/flows`, `/flows/new`, `/flows/[id]` | [`flows`](../../../app/(dashboard)/flows) | `AuthGuard` y layout con sesión administrativa verificada | sólo admin; backend conserva GET compartidos |
-| `/users` | [`users/page.tsx`](../../../app/(dashboard)/users/page.tsx) | `AuthGuard`; sin comprobación de rol | enlace oculto a no admin; editar/borrar `isAdmin` |
+| `/users` | [`users/page.tsx`](../../../app/(dashboard)/users/page.tsx) | `UsersLayout` exige sesión administrativa | enlace visible para administradores |
 | `/catalog` | [`catalog/page.tsx`](../../../app/(dashboard)/catalog/page.tsx) | verifica el rol en servidor: `admin` o `administrator`, si no muestra un aviso | enlace oculto a no admin |
 
 Layouts: [`(dashboard)/layout.tsx`](../../../app/(dashboard)/layout.tsx) (`force-dynamic`, `AuthGuard` +
@@ -30,18 +30,19 @@ Projects, Facilities, Audits, Reports) y Administration (Catalog, Flows, User Ma
 
 ## Rutas BFF (`app/api/**`) hacia el backend
 
-Todas devuelven 401 sin cookie de acceso (excepto `/api/session*`). Ninguna aplica rol, salvo `catalog`.
+La consulta de sesión actual y las rutas hacia el backend devuelven 401 sin cookie de acceso. Las rutas de `catalog` también exigen rol administrador.
 `{base}` es `NEXT_PUBLIC_API_BASE_URL`.
 
 | Ruta BFF | Métodos | Endpoint backend | Reglas del handler |
 | --- | --- | --- | --- |
 | `/api/session` | POST, DELETE | Cognito `InitiateAuth` / `GlobalSignOut` (no pasa por `{base}`) | ver [auth-and-session.md](auth-and-session.md) |
 | `/api/session/refresh` | POST | Cognito refresh | idem |
+| `/api/session/current` | GET | `/users?view=session` | Usa la cookie de acceso y devuelve el rol vigente del titular sin caché |
 | `/api/audits` | GET | `/audits` | `forwardQuery`: status, auditor, project_id, limit, last_eval_id; `limit` <= 200 |
 | `/api/audits/[auditId]` | GET, DELETE | `/audits/{id}` | |
 | `/api/audits/[auditId]/send-for-review` | POST | `/audits/{id}/send-for-review` | sin cuerpo |
 | `/api/audits/audit-reviews/[auditReviewId]` | GET | `/audits-review/{id}` | |
-| `/api/audits-review/[auditId]/answers` | PUT | `/audits-review/{id}/answers` | JSON validado |
+| `/api/audits-review/[auditId]/answers` | PUT | `/audits-review/{id}/answers` | Con `answers` guarda correcciones. Con `{"recalculate":true}` recupera hallazgos sin modificar las respuestas. Si también recibe correcciones, responde 400. El 202 devuelve `recalculation_id`, que la web comprueba en el detalle de revisión. |
 | `/api/audits-review/[auditId]/status` | PATCH | `/audits-review/{id}/status` | JSON validado |
 | `/api/audits-review/[auditId]/complete-review` | POST | `/audits-review/{id}/complete-review` | sin cuerpo |
 | `/api/audits-review/[auditId]/findings/[questionCode]` | PATCH | `/audits-review/{id}/findings/{code}` | `forwardQuery: mitigation_id`; JSON validado |

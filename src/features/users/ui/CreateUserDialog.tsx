@@ -30,10 +30,6 @@ export interface CreateUserDialogProps {
     defaultValues?: Partial<CreateUserValues>;
 }
 
-// Los valores son los nombres de los grupos de Cognito, que es lo que el
-// backend valida con GetGroup. "qc_manager" no es un grupo: el alta de un
-// usuario de QC respondía 400 "invalid role" y no se podía crear el rol que
-// hace la revisión del reporte.
 const ROLE_OPTIONS = [
     { value: "auditor", label: "Auditor" },
     { value: "qc", label: "QC Manager" },
@@ -57,7 +53,7 @@ const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
         () => ({
             name: defaultValues?.name ?? "",
             email: defaultValues?.email ?? "",
-            role: defaultValues?.role ?? "",
+            role: defaultValues?.role === "qc_manager" ? "qc" : defaultValues?.role ?? "",
             password: "", // Password always empty initially
         }),
         [defaultValues]
