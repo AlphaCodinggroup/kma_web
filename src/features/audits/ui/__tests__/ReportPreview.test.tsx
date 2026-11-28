@@ -39,7 +39,7 @@ function makeDrafts(overrides: Partial<ReportPreviewDrafts> = {}): ReportPreview
     setDraft: vi.fn(),
     errorOf: () => null,
     measurementErrorOf: () => null,
-    costOf: (finding) => finding.calculatedCost ?? 0,
+    costOf: (finding) => finding.calculatedCost,
     ...overrides,
   };
 }
@@ -110,6 +110,22 @@ describe("ReportPreview — PDF layout", () => {
     expect(within(screen.getByTestId("report-row-Q-1")).getByText("Quantity: 0")).toBeInTheDocument();
     expect(screen.getByTestId("report-cost-Q-1")).toHaveTextContent("$0");
     expect(screen.getByText("Unit Cost: $833.33 EA")).toBeInTheDocument();
+  });
+
+  it("leaves the cost blank for an unpriced capture but keeps a priced zero and the facility total", () => {
+    renderPreview({
+      findings: [
+        makeFinding({ questionCode: "Q-unpriced", quantity: 0, unitCost: null, calculatedCost: null }),
+        makeFinding({ questionCode: "Q-free", quantity: 2, unitCost: 0, calculatedCost: 0 }),
+        makeFinding({ questionCode: "Q-history", unitCost: null, calculatedCost: 175 }),
+        makeFinding(),
+      ],
+    });
+
+    expect(screen.getByTestId("report-cost-Q-unpriced")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("report-cost-Q-free")).toHaveTextContent("$0");
+    expect(screen.getByTestId("report-cost-Q-history")).toHaveTextContent("$175");
+    expect(screen.getByTestId("report-total")).toHaveTextContent("TOTAL FOR HOUSE 2: $2,675");
   });
 
   it("shows up to three printed photos and counts the rest", () => {

@@ -33,6 +33,8 @@ slots legacy sin valor; cada medida se presenta junto a su barrera en vista
 previa y PDF cuando se puede identificar el origen. En filas antiguas se consultan la captura y
 la versión auditada del flow antes de asociar una medida a una barrera. `quantity_present` distingue cero de ausencia. La agrupación usa
 fuentes de captura, cuenta una cantidad compartida una vez y respeta overrides QC.
+En **Cost**, una fila sin importe queda vacía. Un cero explícito se muestra como
+`$0` y la cantidad cero sigue visible. El pie suma los importes conocidos.
 
 En la lista **Audits**, abrí la auditoría antigua que figura con cero hallazgos aunque tenga
 respuestas NO. En **No Report Needed**, elegí **Open review**. Con la auditoría en revisión,
