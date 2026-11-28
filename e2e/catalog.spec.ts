@@ -174,8 +174,8 @@ test('catalog CRUD, shared codes, export/import, conflicts, recovery and histori
     const { items: records, version }: CatalogItemsPage = await recordsResponse.json();
     expect(version).toBe(editedVersion);
     expect(records).toHaveLength(2);
-    expect(records.find((r: { question_code: string }) => r.question_code === 'QA1-EDIT')).toMatchObject({ cost: null, proposed_mitigation: 'Edited one row only' });
-    expect(records.find((r: { question_code: string }) => r.question_code === 'QA2')).toMatchObject({ cost: 0, proposed_mitigation: 'QA solution QA2' });
+    expect(records.find(row => row.question_code === 'QA1-EDIT')).toMatchObject({ cost: null, proposed_mitigation: 'Edited one row only' });
+    expect(records.find(row => row.question_code === 'QA2')).toMatchObject({ cost: 0, proposed_mitigation: 'QA solution QA2' });
 
     // El export debe incluir todas las filas aunque la pantalla solo muestre dos.
     const downloading = page.waitForEvent('download');
