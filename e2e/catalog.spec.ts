@@ -1,4 +1,4 @@
-import { expect, test, type Page, type APIRequestContext, type APIResponse, type Response } from '@playwright/test';
+import { expect, test, type Page, type APIRequestContext, type Request, type Response } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
@@ -14,6 +14,7 @@ const enabled = process.env.CATALOG_E2E_MUTATIONS === '1';
 const local = new URL(process.env.E2E_BASE_URL ?? 'http://localhost:3000');
 test.skip(!enabled || !['localhost', '127.0.0.1'].includes(local.hostname), 'Requires an explicitly enabled isolated local catalog');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const operationTimeout = 90_000;
 
 async function status(request: APIRequestContext): Promise<CatalogStatus> {
   const response = await request.get('/api/catalog/status');
@@ -27,7 +28,7 @@ async function settled(request: APIRequestContext, id: string) {
     expect(response.status()).toBe(200);
     operation = await response.json();
     return operation?.status;
-  }, { timeout: 90_000, intervals: [250, 1000, 2000] }).toMatch(/^(completed|failed|conflict)$/);
+  }, { timeout: operationTimeout, intervals: [250, 1000, 2000] }).toMatch(/^(completed|failed|conflict)$/);
   return operation!;
 }
 function completedVersion(operation: CatalogOperation): string {
@@ -86,6 +87,15 @@ async function restoreFixture(
     active: { sha256: backup.preview.sha256, item_count: backup.preview.item_count },
   });
 }
+async function rejectedBeforeForwarding(response?: Response) {
+  if (response?.status() !== 503) return false;
+  try {
+    const error = await response.json() as { message?: string };
+    return error.message === 'Account permissions are temporarily unavailable';
+  } catch {
+    return false;
+  }
+}
 async function assertActiveCatalog(page: Page) {
   await expect(page).toHaveURL(url => url.pathname === '/catalog' && !url.searchParams.has('version'));
   await expect(page.getByLabel('Catalog version', { exact: true })).toHaveValue('active');
@@ -113,37 +123,90 @@ async function save(page: Page, finish: (response: Response) => Promise<CatalogO
   return done;
 }
 
-test('catalog CRUD, shared codes, export/import, conflicts, recovery and historical safety', async ({ page }, testInfo) => {
-  test.setTimeout(300_000);
-  await login(page);
-  const original = await status(page.request);
-  const backup = await saveFixture(page.request, original.active_version);
-  expect(backup.preview.expected_revision).toBe(original.revision);
-  const pending = new Set<string>();
-  const ownsVersion = new Set<string>();
-  const track = async (response: Response | APIResponse) => {
-    expect(response.status()).toBe(202);
-    const operation: CatalogOperation = await response.json();
-    expect(operation.operation_id).toMatch(uuid);
-    pending.add(operation.operation_id);
-    return operation.operation_id;
-  };
-  const resolve = async (id: string) => {
-    const result = await settled(page.request, id);
-    pending.delete(id);
-    if (result.status === 'completed' && result.version) ownsVersion.add(result.version);
-    return result;
-  };
-  const finish = async (response: Response) => {
-    const result = await resolve(await track(response));
-    expect((await status(page.request)).active_version).toBe(completedVersion(result));
-    return result;
-  };
+type CatalogTestState = {
+  original: CatalogStatus;
+  track: (response: Response) => Promise<string>;
+  resolve: (operationId: string) => Promise<CatalogOperation>;
+  finish: (response: Response) => Promise<CatalogOperation>;
+};
+
+const catalogTest = test.extend<{ catalogState: CatalogTestState }>({
+  // Teardown can settle one interrupted write and then restore the seed.
+  catalogState: [async ({ page }, use) => {
+    await login(page);
+    const original = await status(page.request);
+    const backup = await saveFixture(page.request, original.active_version);
+    expect(backup.preview.expected_revision).toBe(original.revision);
+    const submitted = new Map<Request, { id: string; response?: Response }>();
+    const pending = new Set<string>();
+    const ownsVersion = new Set<string>();
+    const onRequest = (request: Request) => {
+      const url = new URL(request.url());
+      if (url.origin !== local.origin || !['POST', 'PUT', 'DELETE'].includes(request.method())) return;
+      if (url.pathname !== '/api/catalog/imports' && url.pathname !== '/api/catalog/items' && !url.pathname.startsWith('/api/catalog/items/')) return;
+      const body = request.postDataJSON() as { operation_id?: unknown } | null;
+      if (typeof body?.operation_id === 'string' && uuid.test(body.operation_id)) {
+        submitted.set(request, { id: body.operation_id });
+      }
+    };
+    const onResponse = (response: Response) => {
+      const request = response.request();
+      const submission = submitted.get(request);
+      if (!submission) return;
+      if (response.ok()) pending.add(submission.id);
+      if (response.status() < 500) submitted.delete(request);
+      else submission.response = response;
+    };
+    const track = async (response: Response) => {
+      expect(response.status()).toBe(202);
+      const operation: CatalogOperation = await response.json();
+      expect(operation.operation_id).toMatch(uuid);
+      pending.add(operation.operation_id);
+      return operation.operation_id;
+    };
+    const resolve = async (id: string) => {
+      const result = await settled(page.request, id);
+      pending.delete(id);
+      if (result.status === 'completed' && result.version) ownsVersion.add(result.version);
+      return result;
+    };
+    const finish = async (response: Response) => {
+      const result = await resolve(await track(response));
+      expect((await status(page.request)).active_version).toBe(completedVersion(result));
+      return result;
+    };
+    page.on('request', onRequest);
+    page.on('response', onResponse);
+    await use({ original, track, resolve, finish });
+    page.off('request', onRequest);
+    page.off('response', onResponse);
+    const unconfirmed = new Map([...submitted.values()].map(({ id, response }) => [id, response]));
+    const failures: unknown[] = [];
+    for (const id of new Set([...pending, ...unconfirmed.keys()])) {
+      try {
+        if (pending.has(id) || !await rejectedBeforeForwarding(unconfirmed.get(id))) await resolve(id);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    try {
+      await restoreFixture(page.request, original, backup, ownsVersion);
+    } catch (error) {
+      failures.push(error);
+    }
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1) throw new AggregateError(failures, 'Catalog operation reconciliation and fixture restoration failed');
+  }, { timeout: 2 * operationTimeout + 30_000 }],
+});
+
+catalogTest('catalog CRUD, shared codes, export/import, conflicts, recovery and historical safety', async ({ page, catalogState }, testInfo) => {
+  // Each write versions the whole workbook. Keep the existing per-operation deadline.
+  catalogTest.setTimeout(6 * operationTimeout + 60_000);
+  const { original, track, resolve, finish } = catalogState;
   const consoleIssues: string[] = [];
   page.on('console', message => { if (['warning', 'error'].includes(message.type())) consoleIssues.push(message.text()); });
   page.on('pageerror', error => consoleIssues.push(error.message));
-  let primaryFailure: unknown;
-  try {
+  await catalogTest.step('Replace, edit, recover, and browse catalog versions', async () => {
     await page.goto('/catalog');
     await page.getByLabel('XLSX file', { exact: true }).setInputFiles(path.resolve('../kma-backend/lambdas/catalog/data/catalog-import.xlsx'));
     await page.getByRole('button', { name: 'Validate file', exact: true }).click();
@@ -236,18 +299,7 @@ test('catalog CRUD, shared codes, export/import, conflicts, recovery and histori
     await finish(await deleting);
     await expect(page.getByRole('button', { name: 'Delete QA2', exact: true })).toBeHidden({ timeout: 20_000 });
     expect(consoleIssues.filter(message => !message.includes('409'))).toEqual([]);
-  } catch (error) {
-    primaryFailure = error;
-  }
-  try {
-    for (const id of pending) await resolve(id);
-    await restoreFixture(page.request, original, backup, ownsVersion);
-  } catch (cleanupFailure) {
-    if (primaryFailure === undefined) throw cleanupFailure;
-    const cause = primaryFailure instanceof Error ? primaryFailure : new Error(String(primaryFailure));
-    throw new Error(`Catalog fixture restoration also failed: ${String(cleanupFailure)}`, { cause });
-  }
-  if (primaryFailure !== undefined) throw primaryFailure;
+  });
 });
 
 test('catalog desktop/mobile accessibility and keyboard dialog controls', async ({ page }) => {
