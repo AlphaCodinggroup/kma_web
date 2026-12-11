@@ -45,16 +45,23 @@ export function mapUserDTOtoDomain(dto: unknown): User {
 const ROLE_PRECEDENCE: readonly Role[] = [
   "administrator",
   "admin",
+  "qc",
   "auditor",
   "viewer",
 ];
 
+function normalizeGroupName(raw: string): string {
+  const lower = raw.trim().toLowerCase();
+  if (lower === "qc_manager") return "qc";
+  return lower;
+}
+
 /** Elige el rol de dominio a partir de los grupos del token. */
 function pickRole(groups: string[]): Role {
-  const match = ROLE_PRECEDENCE.find((role) => groups.includes(role));
-  // Un grupo que no es un rol de dominio (por ejemplo "qc") se respeta tal
-  // cual, que es lo que hacía el mapper original.
-  return match ?? ((groups[0] ?? "viewer") as Role);
+  const normalized = groups.map(normalizeGroupName);
+  const match = ROLE_PRECEDENCE.find((role) => normalized.includes(role));
+  // Un grupo que no es un rol de dominio se respeta tal cual si llega en el token.
+  return match ?? ((normalized[0] ?? "viewer") as Role);
 }
 
 /** Claims (JWT Cognito access token) → Dominio (User) */
@@ -79,13 +86,13 @@ export function mapCognitoClaimsToUser(
 }
 
 /** Roles de dominio; el resto de los grupos no habilita nada. */
-const ROLES: readonly Role[] = ["administrator", "admin", "auditor", "viewer"];
+const ROLES: readonly Role[] = ["administrator", "admin", "qc", "auditor", "viewer"];
 
 /** toRole devuelve el rol cuando es conocido y "viewer" cuando no. */
 function toRole(raw: unknown): Role {
   if (typeof raw !== "string") return "viewer";
-  const trimmed = raw.trim();
-  return ROLES.includes(trimmed as Role) ? (trimmed as Role) : "viewer";
+  const normalized = normalizeGroupName(raw);
+  return ROLES.includes(normalized as Role) ? (normalized as Role) : "viewer";
 }
 
 /** firstNonBlank devuelve el primer valor con contenido. */

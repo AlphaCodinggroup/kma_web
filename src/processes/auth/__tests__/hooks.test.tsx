@@ -46,6 +46,8 @@ describe("useSession (process re-export)", () => {
       user: adminUser,
       isAuthenticated: true,
       isAdmin: true,
+      isAuditor: false,
+      isQcManager: false,
     });
   });
 

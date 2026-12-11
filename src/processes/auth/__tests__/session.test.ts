@@ -147,6 +147,7 @@ describe("getServerSession", () => {
     ["admin", "auditor"],
     ["auditor", "admin"],
     ["administrator", "qc_manager"],
+    ["admin", "qc"],
     ["admin", "viewer"],
   ])("uses current membership for a token issued as %s after changing to %s", async (issued, current) => {
     verifyAccessTokenMock.mockResolvedValue(verified({ sub: "cognito-1", username: "jane", "cognito:groups": [issued] }));

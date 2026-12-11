@@ -18,6 +18,7 @@ export interface AuditsToolbarProps {
   onStatusFilterChange?: (value: string) => void;
   onClearFilters?: () => void;
   availableAuditors?: AuditorOption[];
+  showAuditorFilter?: boolean;
 }
 
 /**
@@ -36,6 +37,7 @@ const AuditsToolbar: React.FC<AuditsToolbarProps> = ({
   onStatusFilterChange,
   onClearFilters,
   availableAuditors = [],
+  showAuditorFilter = true,
 }) => {
   const showFilters =
     onAuditorFilterChange && onStatusFilterChange && onClearFilters;
@@ -57,6 +59,7 @@ const AuditsToolbar: React.FC<AuditsToolbarProps> = ({
             onStatusChange={onStatusFilterChange}
             onClearFilters={onClearFilters}
             availableAuditors={availableAuditors}
+            showAuditorFilter={showAuditorFilter}
             searchActive={searchValue !== ""}
           />
         )}

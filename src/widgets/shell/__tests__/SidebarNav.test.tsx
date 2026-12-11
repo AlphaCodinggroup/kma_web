@@ -50,8 +50,6 @@ const DEFAULT_LABELS = [
   "Dashboard",
   "Audits",
   "Reports",
-  "Projects",
-  "Facilities",
 ];
 
 describe("SidebarNav", () => {
@@ -75,7 +73,7 @@ describe("SidebarNav", () => {
   it("links projects and facilities to their existing tabs and marks only the selected tab", () => {
     pathnameMock.mockReturnValue("/projects");
     searchParams = new URLSearchParams("tab=facilities");
-    render(<SidebarNav />);
+    render(<SidebarNav role="admin" />);
     expect(screen.getByRole("link", { name: "Facilities" })).toHaveAttribute("href", "/projects?tab=facilities");
     expect(screen.getByRole("link", { name: "Facilities" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/projects?tab=projects");
@@ -85,14 +83,14 @@ describe("SidebarNav", () => {
   it("marks Projects for a project detail, regardless of a stale tab query", () => {
     pathnameMock.mockReturnValue("/projects/project-123");
     searchParams = new URLSearchParams("tab=facilities");
-    render(<SidebarNav />);
+    render(<SidebarNav role="admin" />);
     expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Facilities" })).not.toHaveAttribute("aria-current");
   });
 
   it("defaults to Projects when the project listing has no tab query", () => {
     pathnameMock.mockReturnValue("/projects");
-    render(<SidebarNav />);
+    render(<SidebarNav role="admin" />);
     expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Facilities" })).not.toHaveAttribute("aria-current");
   });
@@ -103,6 +101,8 @@ describe("SidebarNav", () => {
     for (const label of DEFAULT_LABELS) {
       expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
     }
+    expect(screen.queryByRole("link", { name: "Projects" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Facilities" })).not.toBeInTheDocument();
   });
 
   const defaultHrefs: Array<{ label: string; href: string }> = [
@@ -114,7 +114,7 @@ describe("SidebarNav", () => {
   ];
 
   it.each(defaultHrefs)("points $label to $href", ({ label, href }) => {
-    render(<SidebarNav />);
+    render(<SidebarNav role="admin" />);
 
     expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", href);
   });
@@ -186,16 +186,19 @@ describe("SidebarNav", () => {
     ).toBeInTheDocument();
   });
 
-  const nonAdminRoles: Role[] = ["auditor", "viewer"];
+  const nonAdminRoles: Role[] = ["auditor", "qc", "viewer"];
 
-  it.each(nonAdminRoles)("hides User Management for the %s role", (role) => {
+  it.each(nonAdminRoles)("hides admin sections for the %s role", (role) => {
     render(<SidebarNav role={role} />);
 
-    expect(
-      screen.queryByRole("link", { name: "User Management" })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "User Management" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Projects" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Facilities" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Flows" })).not.toBeInTheDocument();
     // El resto de la navegación sigue disponible.
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Audits" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reports" })).toBeInTheDocument();
   });
 
   it("hides User Management when no role is given", () => {
@@ -381,11 +384,11 @@ it.each(["viewer", "auditor", "qc"])("hides Catalog for %s", role => {
 });
 
 
-it.each(["auditor", "viewer", undefined] as const)("hides Flows for %s", role=>{
- render(<SidebarNav role={role} />);
- expect(screen.queryByRole("link",{name:"Flows"})).not.toBeInTheDocument();
+it.each(["auditor", "viewer", undefined] as const)("hides Flows for %s", role => {
+  render(<SidebarNav role={role} />);
+  expect(screen.queryByRole("link", { name: "Flows" })).not.toBeInTheDocument();
 });
-it.each(["admin","administrator"] as const)("shows Flows for %s",role=>{
- render(<SidebarNav role={role} />);
- expect(screen.getByRole("link",{name:"Flows"})).toHaveAttribute("href","/flows");
+it.each(["admin", "administrator"] as const)("shows Flows for %s", role => {
+  render(<SidebarNav role={role} />);
+  expect(screen.getByRole("link", { name: "Flows" })).toHaveAttribute("href", "/flows");
 });

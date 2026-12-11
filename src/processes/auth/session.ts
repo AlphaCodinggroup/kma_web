@@ -28,7 +28,7 @@ export const getServerSession = cache(async function getServerSession(): Promise
     if (!response.ok) return unavailable;
     const membership = await response.json();
     if (membership.sub !== result.claims.sub ||
-      !["admin", "auditor", "qc_manager", "viewer"].includes(membership.role)) {
+      !["admin", "administrator", "auditor", "qc", "qc_manager", "viewer"].includes(membership.role)) {
       return makeSession(null);
     }
     const user = mapCognitoClaimsToUser(result.claims);

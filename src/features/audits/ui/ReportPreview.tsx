@@ -169,7 +169,7 @@ function FindingRows({
             onClick={() => onAddComment(finding, index)}
             disabled={!canComment}
             aria-label={`Comments on ${rowLabel}`}
-            title={canComment ? "Comments" : "Only administrators can manage comments"}
+            title={canComment ? "Comments" : "Only administrators and QC managers can manage comments"}
             className="mt-2 inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <MessageSquare className="h-4 w-4" aria-hidden="true" />

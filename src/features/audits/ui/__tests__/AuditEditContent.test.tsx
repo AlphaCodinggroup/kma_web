@@ -269,7 +269,7 @@ async function openReportTab(props: Partial<AuditEditContentProps> = {}) {
 beforeEach(() => {
   window.history.replaceState({}, "", "/audits/audit-1/edit");
   vi.clearAllMocks();
-    compactMock.mockReturnValue(false);
+  compactMock.mockReturnValue(false);
   queryClient = new QueryClient();
   vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue(undefined);
   vi.stubGlobal("alert", vi.fn());
@@ -552,7 +552,7 @@ describe("AuditEditContent — save, approve and download", () => {
     reportState.data = { id: "audit-1", reportName: "Boston", reportUrl: "https://cdn/r.pdf" };
     reviewDetailState.data = makeReviewDetail({ status: "completed" });
     download.mockRejectedValue(new Error("network"));
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => { });
     const { user } = await openReportTab();
 
     await user.click(screen.getByRole("button", { name: "Download" }));
@@ -579,69 +579,80 @@ describe("AuditEditContent — save, approve and download", () => {
 });
 
 
-describe("auditor ownership", () => {
- it("lets the owner edit without allowing approval", async () => {
-  session.isAdmin = false;
-  await openReportTab({auditDetail: {...makeAuditDetail(), createdBy: "auditor-1"}});
-  expect(screen.getByTestId("preview-editable")).toHaveTextContent("true");
-  expect(screen.getByRole("button", {name: "Approve"})).toBeDisabled();
- });
-});
+  describe("role permissions on report review and comments", () => {
+    it("keeps the report read-only and blocks comments and approval for the owning auditor", async () => {
+      session.isAdmin = false;
+      await openReportTab({ auditDetail: { ...makeAuditDetail(), createdBy: "auditor-1" } });
+      expect(screen.getByTestId("preview-editable")).toHaveTextContent("false");
+      expect(screen.getByTestId("preview-can-comment")).toHaveTextContent("false");
+      expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    });
 
-
-describe("AuditEditContent — reopened reports", () => {
-  it("does not offer a cached PDF while the audit is in review", async () => {
-    reportState.data = { id: "audit-1", reportName: "Old snapshot", reportUrl: "https://files.test/old.pdf" };
-    await openReportTab();
-    expect(screen.getByRole("button", { name: "Download" })).toBeDisabled();
+    it("lets a QC Manager comment on a read-only report without editing or approving", async () => {
+      session.isAdmin = false;
+      session.user = { id: "qc-1", role: "qc" };
+      await openReportTab({ auditDetail: { ...makeAuditDetail(), createdBy: "auditor-1" } });
+      expect(screen.getByTestId("preview-editable")).toHaveTextContent("false");
+      expect(screen.getByTestId("preview-can-comment")).toHaveTextContent("true");
+      expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+      session.user = { id: "auditor-1", role: "auditor" };
+    });
   });
 
-  it("offers reopening only to an administrator on completed audits", async () => {
-    reviewDetailState.data = makeReviewDetail({ status: "completed" });
-    await openReportTab();
-    expect(screen.getByRole("button", { name: "Reopen review" })).toBeEnabled();
-  });
-});
 
+  describe("AuditEditContent — reopened reports", () => {
+    it("does not offer a cached PDF while the audit is in review", async () => {
+      reportState.data = { id: "audit-1", reportName: "Old snapshot", reportUrl: "https://files.test/old.pdf" };
+      await openReportTab();
+      expect(screen.getByRole("button", { name: "Download" })).toBeDisabled();
+    });
 
-describe("AuditEditContent — reopening permissions", () => {
-  it.each(["draft_report_in_review", "draft_report_pending_review", "final_report_sent_to_client"] as const)("cannot reopen %s", async (status) => {
-    reviewDetailState.data = makeReviewDetail({ status });
-    await openReportTab();
-    expect(screen.queryByRole("button", { name: "Reopen review" })).not.toBeInTheDocument();
-  });
-
-  it("does not let the owning auditor reopen a completed audit", async () => {
-    session.isAdmin = false;
-    reviewDetailState.data = makeReviewDetail({ status: "completed" });
-    await openReportTab({ auditDetail: makeAuditDetail({ createdBy: "auditor-1" }) });
-    expect(screen.queryByRole("button", { name: "Reopen review" })).not.toBeInTheDocument();
-    expect(reopenMutation.mutateAsync).not.toHaveBeenCalled();
+    it("offers reopening only to an administrator on completed audits", async () => {
+      reviewDetailState.data = makeReviewDetail({ status: "completed" });
+      await openReportTab();
+      expect(screen.getByRole("button", { name: "Reopen review" })).toBeEnabled();
+    });
   });
 
-  it("reopens into review and resets the previous approval session", async () => {
-    reviewDetailState.data = makeReviewDetail({ status: "completed" });
-    const { user } = await openReportTab();
-    await user.click(screen.getByRole("button", { name: "Reopen review" }));
-    expect(reopenMutation.mutateAsync).toHaveBeenCalledWith({ auditId: "audit-1", status: "draft_report_in_review" });
-    expect(closeApprove).toHaveBeenCalledOnce();
-  });
 
-  it("shows a reopening failure without resetting the approval session", async () => {
-    reopenMutation.mutateAsync.mockRejectedValue(new Error("conflict"));
-    reviewDetailState.data = makeReviewDetail({ status: "completed" });
-    const { user } = await openReportTab();
-    await user.click(screen.getByRole("button", { name: "Reopen review" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("could not be reopened");
-    expect(closeApprove).not.toHaveBeenCalled();
-  });
+  describe("AuditEditContent — reopening permissions", () => {
+    it.each(["draft_report_in_review", "draft_report_pending_review", "final_report_sent_to_client"] as const)("cannot reopen %s", async (status) => {
+      reviewDetailState.data = makeReviewDetail({ status });
+      await openReportTab();
+      expect(screen.queryByRole("button", { name: "Reopen review" })).not.toBeInTheDocument();
+    });
 
-  it("blocks download and repeated reopen while the transition is pending", async () => {
-    reopenMutation.isPending = true;
-    reviewDetailState.data = makeReviewDetail({ status: "completed" });
-    reportState.data = { id: "audit-1", reportName: "Old snapshot", reportUrl: "https://files.test/old.pdf" };
-    await openReportTab();
-    expect(screen.getByRole("button", { name: "Reopen review" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Download" })).toBeDisabled();
+    it("does not let the owning auditor reopen a completed audit", async () => {
+      session.isAdmin = false;
+      reviewDetailState.data = makeReviewDetail({ status: "completed" });
+      await openReportTab({ auditDetail: makeAuditDetail({ createdBy: "auditor-1" }) });
+      expect(screen.queryByRole("button", { name: "Reopen review" })).not.toBeInTheDocument();
+      expect(reopenMutation.mutateAsync).not.toHaveBeenCalled();
+    });
+
+    it("reopens into review and resets the previous approval session", async () => {
+      reviewDetailState.data = makeReviewDetail({ status: "completed" });
+      const { user } = await openReportTab();
+      await user.click(screen.getByRole("button", { name: "Reopen review" }));
+      expect(reopenMutation.mutateAsync).toHaveBeenCalledWith({ auditId: "audit-1", status: "draft_report_in_review" });
+      expect(closeApprove).toHaveBeenCalledOnce();
+    });
+
+    it("shows a reopening failure without resetting the approval session", async () => {
+      reopenMutation.mutateAsync.mockRejectedValue(new Error("conflict"));
+      reviewDetailState.data = makeReviewDetail({ status: "completed" });
+      const { user } = await openReportTab();
+      await user.click(screen.getByRole("button", { name: "Reopen review" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("could not be reopened");
+      expect(closeApprove).not.toHaveBeenCalled();
+    });
+
+    it("blocks download and repeated reopen while the transition is pending", async () => {
+      reopenMutation.isPending = true;
+      reviewDetailState.data = makeReviewDetail({ status: "completed" });
+      reportState.data = { id: "audit-1", reportName: "Old snapshot", reportUrl: "https://files.test/old.pdf" };
+      await openReportTab();
+      expect(screen.getByRole("button", { name: "Reopen review" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Download" })).toBeDisabled();
+    });
   });
-});

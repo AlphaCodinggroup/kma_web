@@ -471,7 +471,7 @@ describe("AuditsTable — row actions", () => {
     const edit = screen.getByRole("button", { name: /^(Review|View) audit$/ });
     const remove = screen.getByRole("button", { name: "Delete audit" });
     expect(edit).toBeDisabled();
-    expect(edit).toHaveAttribute("title", "Only administrators and the owning auditor can review this audit");
+    expect(edit).toHaveAttribute("title", "You do not have permission to open this audit");
     expect(remove).toBeDisabled();
     expect(remove).toHaveAttribute(
       "title",
@@ -911,8 +911,15 @@ describe("AuditsTable — mobile workflow and safe states", () => {
 });
 
 
-it("allows an auditor to open their own review", () => {
- useSessionMock.mockReturnValue({isAdmin: false, user: {id: "user-1", role:"auditor"}});
- render(<AuditsTable items={[makeAudit()]} onError={vi.fn()} />);
- expect(screen.getByRole("button", {name:"Review audit"})).toBeEnabled();
-});
+  it("allows an auditor to view their own audit without report review access", () => {
+    useSessionMock.mockReturnValue({ isAdmin: false, user: { id: "user-1", role: "auditor" } });
+    render(<AuditsTable items={[makeAudit()]} onError={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "View audit" })).toBeEnabled();
+  });
+
+  it("allows a QC Manager to view any audit without editing or deleting", () => {
+    useSessionMock.mockReturnValue({ isAdmin: false, user: { id: "qc-1", role: "qc" } });
+    render(<AuditsTable items={[makeAudit({ createdBy: "other-auditor" })]} onDelete={vi.fn()} onError={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "View audit" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Delete audit" })).toBeDisabled();
+  });

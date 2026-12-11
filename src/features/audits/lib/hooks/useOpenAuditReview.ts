@@ -4,6 +4,7 @@ import type { Audit } from "@entities/audit/model";
 import { useSendForReviewAudit } from "@features/audits/lib/hooks/useSendForReviewAudit";
 import { isAuditReviewAvailable } from "../audit-review-availability";
 import { buildAuditEditHref } from "@features/audits/lib/audit-edit-href";
+import { useSession } from "@processes/auth/hooks";
 
 export type UseOpenAuditReviewOptions = {
   /** Destino del botón "Back" de la edición (p. ej. el proyecto de origen). */
@@ -22,6 +23,7 @@ export type UseOpenAuditReviewOptions = {
 export function useOpenAuditReview(options: UseOpenAuditReviewOptions = {}) {
   const { returnTo, onReady } = options;
   const router = useRouter();
+  const { isAdmin } = useSession();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingAuditId, setPendingAuditId] = useState<string | null>(null);
   const [noReportAudit, setNoReportAudit] = useState<Audit | null>(null);
@@ -39,7 +41,7 @@ export function useOpenAuditReview(options: UseOpenAuditReviewOptions = {}) {
         setNoReportAudit(audit);
         return;
       }
-      if (audit.status === "draft_report_pending_review") {
+      if (audit.status === "draft_report_pending_review" && isAdmin) {
         setEditingId(audit.id);
         startSendForReview(audit.id);
         setPendingAuditId(audit.id);
@@ -53,7 +55,7 @@ export function useOpenAuditReview(options: UseOpenAuditReviewOptions = {}) {
         })
       );
     },
-    [router, startSendForReview, returnTo]
+    [isAdmin, router, startSendForReview, returnTo]
   );
 
   // Navega cuando el envío a revisión responde.

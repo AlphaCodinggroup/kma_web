@@ -1,6 +1,6 @@
 "use client";
 
-import { canReviewAudit } from "@entities/audit/lib/audit-permissions";
+import { canReviewReport, canViewAudit } from "@entities/audit/lib/audit-permissions";
 
 import React, { memo, useState, useMemo } from "react";
 import { ClipboardCheck, Eye, Trash2, ArrowUpDown, ArrowUp, ArrowDown, Loader2 } from "lucide-react";
@@ -75,11 +75,13 @@ const SmartEditButton = memo(({
   row,
   onEdit,
   editingId,
+  canOpen,
   canReview,
 }: {
   row: Audit;
   onEdit?: ((audit: Audit, isCompliant?: boolean) => void) | undefined;
   editingId?: string | null | undefined;
+  canOpen: boolean;
   canReview: boolean;
 }) => {
   const available = isAuditReviewAvailable(row.status);
@@ -108,7 +110,7 @@ const SmartEditButton = memo(({
       yesNoAnswers.every((answer) => answer === "YES" || answer === "NO");
   }
 
-  const readOnly = isCompliant || row.status === "completed" || row.status === "final_report_sent_to_client";
+  const readOnly = !canReview || isCompliant || row.status === "completed" || row.status === "final_report_sent_to_client";
   const label = readOnly ? "View audit" : "Review audit";
 
   return (
@@ -118,27 +120,27 @@ const SmartEditButton = memo(({
         variant="secondary"
         fullWidth={false}
         onClick={() => onEdit?.(row, isCompliant)}
-        disabled={editingId === row.id || !canReview || !available}
+        disabled={editingId === row.id || !canOpen || !available}
         className={cn(
           "min-h-[var(--kma-control-height)] gap-1.5 px-3 text-sm"
         )}
         aria-label={label}
         title={
-          !canReview
-            ? "Only administrators and the owning auditor can review this audit"
-            : !available ? "This audit is not available for review"
-            : isCompliant ? "No findings, unsures, or blanks - fully compliant"
-            : label
+          !canOpen
+      ? "You do not have permission to open this audit"
+      : !available ? "This audit is not available for review"
+      : isCompliant ? "No findings, unsures, or blanks - fully compliant"
+      : label
         }
       >
-        {editingId === row.id ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          readOnly ? <Eye className="h-4 w-4" aria-hidden="true" /> : <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-        )}
-        {readOnly ? "View" : "Review"}
-      </Button>
-    </div>
+      {editingId === row.id ? (
+        <Loader2 className="h-4 w-4 animate-spin" />
+      ) : (
+        readOnly ? <Eye className="h-4 w-4" aria-hidden="true" /> : <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+      )}
+      {readOnly ? "View" : "Review"}
+    </Button>
+    </div >
   );
 });
 
@@ -273,56 +275,56 @@ const AuditsTable: React.FC<AuditsTableProps> = ({
 
       {compact ? (
         <>
-        <div className="flex flex-wrap items-end gap-3 border-b border-[var(--kma-border)] bg-[var(--kma-subtle)] px-4 py-3">
-          <label className="min-w-0 flex-1 text-sm text-[var(--kma-muted)]">
-            Sort audits by
-            <select
-              value={sortColumn ?? ""}
-              onChange={event => {
-                if (!event.target.value) {
-                  setSortColumn(null);
-                  setSortDirection(null);
-                } else {
-                  handleSort(event.target.value as SortColumn);
-                }
-              }}
-              className="mt-1 min-h-11 w-full min-w-0 rounded border border-[var(--kma-border)] bg-[var(--kma-surface)] px-3 text-sm text-[var(--kma-fg)]"
+          <div className="flex flex-wrap items-end gap-3 border-b border-[var(--kma-border)] bg-[var(--kma-subtle)] px-4 py-3">
+            <label className="min-w-0 flex-1 text-sm text-[var(--kma-muted)]">
+              Sort audits by
+              <select
+                value={sortColumn ?? ""}
+                onChange={event => {
+                  if (!event.target.value) {
+                    setSortColumn(null);
+                    setSortDirection(null);
+                  } else {
+                    handleSort(event.target.value as SortColumn);
+                  }
+                }}
+                className="mt-1 min-h-11 w-full min-w-0 rounded border border-[var(--kma-border)] bg-[var(--kma-surface)] px-3 text-sm text-[var(--kma-fg)]"
+              >
+                <option value="">Default order</option>
+                {showProject && <option value="project">Project</option>}
+                {showFacility && <option value="facility">Facility</option>}
+                <option value="flow">Flow</option>
+                <option value="auditor">Auditor</option>
+                <option value="status">Status</option>
+                <option value="date">Audit Date</option>
+              </select>
+            </label>
+            <Button
+              fullWidth={false}
+              variant="secondary"
+              disabled={!sortColumn}
+              aria-label={sortDirection === "asc" ? "Sort descending" : "Sort ascending"}
+              onClick={() => setSortDirection(sortDirection === "asc" ? "desc" : "asc")}
+              className="min-h-11"
             >
-              <option value="">Default order</option>
-              {showProject && <option value="project">Project</option>}
-              {showFacility && <option value="facility">Facility</option>}
-              <option value="flow">Flow</option>
-              <option value="auditor">Auditor</option>
-              <option value="status">Status</option>
-              <option value="date">Audit Date</option>
-            </select>
-          </label>
-          <Button
-            fullWidth={false}
-            variant="secondary"
-            disabled={!sortColumn}
-            aria-label={sortDirection === "asc" ? "Sort descending" : "Sort ascending"}
-            onClick={() => setSortDirection(sortDirection === "asc" ? "desc" : "asc")}
-            className="min-h-11"
-          >
-            {sortDirection === "desc" ? <ArrowDown className="h-4 w-4" aria-hidden="true" /> : <ArrowUp className="h-4 w-4" aria-hidden="true" />}
-            {sortDirection === "desc" ? "Descending" : "Ascending"}
-          </Button>
-        </div>
-        <ul aria-label="Audit results" className="divide-y divide-[var(--kma-border)]">
-          {!hasItems && <li className="px-4 py-8 text-sm text-[var(--kma-muted)]">{emptyMessage}</li>}
-          {sortedItems.map(row => (
-            <MobileEntityRow
-              key={row.id}
-              title={showProject ? row.projectName ?? "Untitled project" : row.flowName ?? "Audit"}
-              subtitle={[showFacility ? row.facilityName : null, row.flowName].filter(Boolean).join(" · ")}
-              status={<StatusBadge status={row.status} />}
-              actions={<><SmartEditButton row={row} onEdit={onEdit} editingId={editingId} canReview={canReviewAudit(isAdmin, user, row.createdBy)} />{onDelete && <Button variant="ghost" fullWidth={false} aria-label="Delete audit" title={!isAdmin ? "Only administrators can delete audits" : "Delete audit"} onClick={() => onDelete(row)} disabled={!isAdmin || deletingId === row.id}>{deletingId === row.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}Delete</Button>}</>}
-            >
-              <dl className="grid grid-cols-2 gap-4"><div><dt>Auditor</dt><dd className="mt-1 text-[var(--kma-fg)]">{row.auditorName ?? "Not assigned"}</dd></div><div><dt>Audit date</dt><dd className="mt-1 tabular-nums text-[var(--kma-fg)]">{formatIsoToYmdHm(row.createdAt)}</dd></div></dl>
-            </MobileEntityRow>
-          ))}
-        </ul>
+              {sortDirection === "desc" ? <ArrowDown className="h-4 w-4" aria-hidden="true" /> : <ArrowUp className="h-4 w-4" aria-hidden="true" />}
+              {sortDirection === "desc" ? "Descending" : "Ascending"}
+            </Button>
+          </div>
+          <ul aria-label="Audit results" className="divide-y divide-[var(--kma-border)]">
+            {!hasItems && <li className="px-4 py-8 text-sm text-[var(--kma-muted)]">{emptyMessage}</li>}
+            {sortedItems.map(row => (
+              <MobileEntityRow
+                key={row.id}
+                title={showProject ? row.projectName ?? "Untitled project" : row.flowName ?? "Audit"}
+                subtitle={[showFacility ? row.facilityName : null, row.flowName].filter(Boolean).join(" · ")}
+                status={<StatusBadge status={row.status} />}
+                actions={<><SmartEditButton row={row} onEdit={onEdit} editingId={editingId} canOpen={canViewAudit(isAdmin, user, row.createdBy)} canReview={canReviewReport(isAdmin)} />{onDelete && <Button variant="ghost" fullWidth={false} aria-label="Delete audit" title={!isAdmin ? "Only administrators can delete audits" : "Delete audit"} onClick={() => onDelete(row)} disabled={!isAdmin || deletingId === row.id}>{deletingId === row.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}Delete</Button>}</>}
+              >
+                <dl className="grid grid-cols-2 gap-4"><div><dt>Auditor</dt><dd className="mt-1 text-[var(--kma-fg)]">{row.auditorName ?? "Not assigned"}</dd></div><div><dt>Audit date</dt><dd className="mt-1 tabular-nums text-[var(--kma-fg)]">{formatIsoToYmdHm(row.createdAt)}</dd></div></dl>
+              </MobileEntityRow>
+            ))}
+          </ul>
         </>
       ) : <div
         className={cn(
@@ -430,7 +432,8 @@ const AuditsTable: React.FC<AuditsTableProps> = ({
                       row={row}
                       onEdit={onEdit}
                       editingId={editingId}
-                      canReview={canReviewAudit(isAdmin, user, row.createdBy)}
+                      canOpen={canViewAudit(isAdmin, user, row.createdBy)}
+                      canReview={canReviewReport(isAdmin)}
                     />
                     {onDelete && (
                       <button

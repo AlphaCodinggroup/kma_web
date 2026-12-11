@@ -14,8 +14,10 @@ import PageHeader from "@shared/ui/page-header";
 import ConfirmDialog from "@shared/ui/confirm-dialog";
 import { Button } from "@shared/ui/controls";
 import { useUrlParameter } from "@shared/lib/useUrlParameter";
+import { useSession } from "@processes/auth/hooks";
 
 const AuditsPage: React.FC = () => {
+  const { isAuditor } = useSession();
   const [query, setQuery] = useUrlParameter("q");
   const [auditorFilter, setAuditorFilter] = useUrlParameter("auditor");
   const [rawStatusFilter, setStatusFilter] = useUrlParameter("status");
@@ -113,6 +115,7 @@ const AuditsPage: React.FC = () => {
             onStatusFilterChange={value => changeFilter(setStatusFilter, value)}
             onClearFilters={clearFilters}
             availableAuditors={availableAuditors}
+            showAuditorFilter={!isAuditor}
           />
         </div>
         {list.isRefetchError && (

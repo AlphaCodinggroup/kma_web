@@ -10,6 +10,11 @@ import type { Audit } from "@entities/audit/model";
 const push = vi.fn();
 const startSendForReview = vi.fn();
 const useSendForReviewAudit = vi.fn();
+const sessionMock = vi.fn(() => ({ isAdmin: true }));
+
+vi.mock("@processes/auth/hooks", () => ({
+  useSession: () => sessionMock(),
+}));
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => null,
@@ -45,6 +50,7 @@ function stubSend(sendResult: unknown = undefined) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sessionMock.mockReturnValue({ isAdmin: true });
   stubSend();
 });
 

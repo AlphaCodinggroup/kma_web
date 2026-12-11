@@ -6,8 +6,10 @@ import { useUrlParameter } from "@shared/lib/useUrlParameter";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@shared/ui/tabs";
 import { ProjectsContent } from "@features/projects/ui/ProjectsContent";
 import { FacilitiesContent } from "@features/facilities/ui/FacilitiesContent";
+import { useSession } from "@processes/auth/hooks";
 
 const ProjectsPage: React.FC = () => {
+  const { isAdmin } = useSession();
   const [tab, setActiveTab] = useUrlParameter("tab", "projects");
   const activeTab = tab === "facilities" ? "facilities" : "projects";
 
@@ -28,7 +30,7 @@ const ProjectsPage: React.FC = () => {
       <PageHeader
         title={activeTab === "projects" ? "Projects" : "Facilities"}
         subtitle={activeTab === "projects" ? "Organize audit work, assignments and project reports." : "Manage inspection locations and facility details."}
-        primaryAction={{ label: activeTab === "projects" ? "New Project" : "New Facility", onClick: handleCreateClick }}
+        {...(isAdmin ? { primaryAction: { label: activeTab === "projects" ? "New Project" : "New Facility", onClick: handleCreateClick } } : {})}
       />
 
       <Tabs

@@ -14,6 +14,16 @@ const mutateAsync = vi.fn();
 const push = vi.fn();
 const startSendForReview = vi.fn();
 const fetchNextPage = vi.fn();
+const sessionMock = vi.fn(() => ({
+  isAdmin: true,
+  isAuditor: false,
+  isQcManager: false,
+  user: { id: "admin-1", role: "admin" },
+}));
+
+vi.mock("@processes/auth/hooks", () => ({
+  useSession: () => sessionMock(),
+}));
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => null,

@@ -1,6 +1,10 @@
 "use client";
 
-import { canReviewAudit } from "@entities/audit/lib/audit-permissions";
+import {
+  canCommentAudit,
+  canEditAuditAnswers,
+  canReviewReport,
+} from "@entities/audit/lib/audit-permissions";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@shared/lib/cn";
@@ -100,9 +104,13 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
     [reviewDetail?.findings]
   );
   const status = reviewDetail?.status;
-  const editable = canReviewAudit(isAdmin, user, auditDetail?.createdBy) && status === IN_REVIEW;
+  const canEditQuestions =
+    canEditAuditAnswers(isAdmin, user, auditDetail?.createdBy) &&
+    status === IN_REVIEW;
+  const canEditReport = canReviewReport(isAdmin) && status === IN_REVIEW;
+  const canComment = canCommentAudit(isAdmin, user);
   const recalculationComplete = Boolean(recalculate.data && reviewDetail?.recalculationId === recalculate.data);
-  const waitingForFindings = Boolean(editable && recalculate.data && !recalculationComplete && !recalculationTimedOut);
+  const waitingForFindings = Boolean(canEditReport && recalculate.data && !recalculationComplete && !recalculationTimedOut);
   const recalculating = recalculate.isPending || waitingForFindings;
   const recalculationUnconfirmed = recalculationTimedOut && !recalculationComplete;
   const drafts = useReportDrafts(id, findings);
@@ -212,7 +220,7 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
             className="mb-4"
           />
           <AuditQuestionsList
-            editable={editable && !recalculating}
+            editable={canEditQuestions && !recalculating}
             auditId={id}
             steps={auditDetail?.steps}
             items={questionsToRender}
@@ -241,9 +249,9 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
                   findings={findings}
                   facilityName={auditDetail?.facilityName ?? "Facility"}
                   location={auditDetail?.location}
-                  editable={editable && !recalculating}
+                  editable={canEditReport && !recalculating}
                   drafts={drafts}
-                  canComment={isAdmin}
+                  canComment={canComment}
                   onAddComment={handleOpenComments}
                 />
               </div>
@@ -272,13 +280,13 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
             saveError={drafts.saveError}
             onSave={() => void drafts.save()}
             onDiscard={drafts.discard}
-            canApprove={isAdmin && editable && findings.length > 0 && !recalculating && !recalculationUnconfirmed}
+            canApprove={isAdmin && canEditReport && findings.length > 0 && !recalculating && !recalculationUnconfirmed}
             approving={approveFlow.isBusy}
             onApprove={() => void approveFlow.start()}
             canReopen={isAdmin && status === "completed"}
             reopening={reopenReview.isPending}
             onReopen={() => void handleReopen()}
-            {...(editable ? {
+            {...(canEditReport ? {
               recalculating,
               onRecalculate: () => {
                 setRecalculationTimedOut(false);

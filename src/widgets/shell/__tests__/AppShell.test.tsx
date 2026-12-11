@@ -45,7 +45,8 @@ describe("AppShell mobile navigation", () => {
     const trigger = screen.getByRole("button", { name: "Open navigation" });
     await user.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "Navigation" });
-    expect(within(dialog).getByRole("link", { name: "Facilities" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Audits" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("link", { name: "Facilities" })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("link", { name: "User Management" })).not.toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

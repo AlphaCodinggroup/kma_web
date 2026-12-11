@@ -56,7 +56,13 @@ const SidebarNav: React.FC<SidebarNavProps> = ({ items = DEFAULT_NAV, widthClass
   }, [pathname, currentTab]);
 
   const normalizedRole = role?.toLowerCase();
-  const visibleItems = items.filter((item) => !item.hidden && (!["/users", "/catalog", "/flows"].includes(item.href) || normalizedRole === "admin" || normalizedRole === "administrator"));
+  const isAdminRole = normalizedRole === "admin" || normalizedRole === "administrator";
+  const ADMIN_ONLY_PATHS = ["/users", "/catalog", "/flows", "/projects"];
+  const visibleItems = items.filter((item) => {
+    if (item.hidden) return false;
+    const basePath = item.href.split("?")[0] ?? item.href;
+    return !ADMIN_ONLY_PATHS.includes(basePath) || isAdminRole;
+  });
 
   const handleLogout = useCallback(async () => {
     setLogoutError(null);

@@ -8,6 +8,8 @@ export interface AuthContextValue {
     user: User | null;
     isAuthenticated: boolean;
     isAdmin: boolean;
+    isAuditor: boolean;
+    isQcManager: boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -22,12 +24,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children, session })
         const user = session.user;
         const role = user?.role?.toLowerCase();
         const isAdmin = role === "admin" || role === "administrator";
+        const isAuditor = role === "auditor";
+        const isQcManager = role === "qc" || role === "qc_manager";
 
         return {
             session,
             user,
             isAuthenticated: session.authenticated,
             isAdmin,
+            isAuditor,
+            isQcManager,
         };
     }, [session]);
 

@@ -6,6 +6,11 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const sessionMock = vi.fn(() => ({ isAdmin: true }));
+vi.mock("@processes/auth/hooks", () => ({
+  useSession: () => sessionMock(),
+}));
+
 // Los contenidos se stubbean registrando su callback de alta en el ref que
 // recibe, que es el mecanismo que la página coordina.
 vi.mock("@features/projects/ui/ProjectsContent", () => ({
@@ -43,6 +48,7 @@ describe("ProjectsPage", () => {
   beforeEach(() => {
     delete document.body.dataset.created;
     window.history.replaceState(null, "", "/projects");
+    sessionMock.mockReturnValue({ isAdmin: true });
   });
 
   it("restores the facilities tab from a shared URL", async () => {
@@ -94,5 +100,12 @@ describe("ProjectsPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "New Facility" }));
 
     expect(document.body.dataset.created).toBe("facility");
+  });
+
+  it("hides creation buttons for non-administrators", async () => {
+    sessionMock.mockReturnValue({ isAdmin: false });
+    await renderPage();
+
+    expect(screen.queryByRole("button", { name: "New Project" })).not.toBeInTheDocument();
   });
 });

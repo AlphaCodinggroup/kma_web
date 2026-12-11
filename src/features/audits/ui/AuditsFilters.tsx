@@ -11,6 +11,8 @@ export interface AuditsFiltersProps {
     onStatusChange: (value: string) => void;
     onClearFilters: () => void;
     availableAuditors: AuditorOption[];
+    /** Oculta el filtro de auditor cuando el usuario solo ve sus propias auditorías. */
+    showAuditorFilter?: boolean;
     /** Hay texto de búsqueda: el botón de limpiar también lo borra, así que debe mostrarse. */
     searchActive?: boolean;
 }
@@ -35,22 +37,25 @@ const AuditsFilters: React.FC<AuditsFiltersProps> = ({
     onStatusChange,
     onClearFilters,
     availableAuditors,
+    showAuditorFilter = true,
     searchActive = false,
 }) => {
-    const hasActiveFilters = auditorFilter !== "" || statusFilter !== "" || searchActive;
+    const hasActiveFilters = (showAuditorFilter && auditorFilter !== "") || statusFilter !== "" || searchActive;
 
     return (
         <div className="flex flex-wrap items-center gap-2">
-            <FilterSelect
-                ariaLabel="Filter by auditor"
-                value={auditorFilter}
-                onChange={onAuditorChange}
-                allLabel="All Auditors"
-                options={availableAuditors.map((auditor) => ({
-                    value: auditor.id,
-                    label: auditor.name,
-                }))}
-            />
+            {showAuditorFilter && (
+                <FilterSelect
+                    ariaLabel="Filter by auditor"
+                    value={auditorFilter}
+                    onChange={onAuditorChange}
+                    allLabel="All Auditors"
+                    options={availableAuditors.map((auditor) => ({
+                        value: auditor.id,
+                        label: auditor.name,
+                    }))}
+                />
+            )}
             <FilterSelect
                 ariaLabel="Filter by audit status"
                 value={statusFilter}
