@@ -35,6 +35,10 @@ const reopenMutation = { isPending: false, mutateAsync: vi.fn() };
 vi.mock("@features/audits/lib/hooks/useUpdateAuditReviewStatus", () => ({
   useUpdateAuditReviewStatus: () => reopenMutation,
 }));
+const refreshCatalogMutation = { isPending: false, mutateAsync: vi.fn() };
+vi.mock("@features/audits/lib/hooks/useRefreshAuditCatalogMutation", () => ({
+  useRefreshAuditCatalogMutation: () => refreshCatalogMutation,
+}));
 const closeApprove = vi.fn();
 const session = { isAdmin: true, user: { id: "auditor-1", role: "auditor" } };
 vi.mock("@processes/auth/hooks", () => ({

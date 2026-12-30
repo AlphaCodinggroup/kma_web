@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { StepSelector } from "./StepSelector";
 import { ConditionalNavEditor } from "./ConditionalNavEditor";
+import { useBarriersQuery } from "@features/catalog/lib/hooks/useCatalogAbm";
 
 export interface StepDetailInspectorProps {
     selectedStep: FlowStep | null;
@@ -61,6 +62,19 @@ export const StepDetailInspector: React.FC<StepDetailInspectorProps> = ({
     const baseId = React.useId();
     const [unavailableImages, setUnavailableImages] = React.useState<Set<string>>(() => new Set());
     const controlId = (field: string) => `${baseId}-${field}`;
+    const { data: barriersData } = useBarriersQuery(
+        { status: "active", ...(flow.code ? { flowCode: flow.code } : {}) },
+        isAdmin
+    );
+    const catalogBarriers = React.useMemo(
+        () => barriersData?.items ?? [],
+        [barriersData?.items]
+    );
+    const barrierById = React.useMemo(() => {
+        const map = new Map<string, { code: string; statement: string }>();
+        catalogBarriers.forEach((b) => map.set(b.id, { code: b.code, statement: b.statement }));
+        return map;
+    }, [catalogBarriers]);
 
     if (!selectedStep) {
         return (
@@ -293,7 +307,9 @@ export const StepDetailInspector: React.FC<StepDetailInspectorProps> = ({
                                 <span>
                                     Current detected barriers (saved):{" "}
                                     <strong className="font-semibold">
-                                        {(selectedStep as FormStep).metadata?.sharedQuantity?.appliesToBarriers?.join(", ") || "(None)"}
+                                        {(selectedStep as FormStep).metadata?.sharedQuantity?.appliesToBarriers
+                                            ?.map((id) => barrierById.get(id)?.code ?? id)
+                                            .join(", ") || "(None)"}
                                     </strong>
                                 </span>
                             </div>
@@ -368,10 +384,30 @@ export const StepDetailInspector: React.FC<StepDetailInspectorProps> = ({
                         </div>
 
                         {/* BARRIER ID */}
-                        <div className="pt-2">
+                        <div className="pt-2 space-y-2">
                             <Label htmlFor={controlId("barrier-id")} className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--kma-muted)]">
                                 Barrier ID
                             </Label>
+                            {catalogBarriers.length > 0 ? (
+                                <select
+                                    aria-label="Select catalog barrier"
+                                    value={barrierById.has((selectedStep as QuestionStep).barrierId || "") ? (selectedStep as QuestionStep).barrierId || "" : ""}
+                                    disabled={!isAdmin}
+                                    onChange={(e) => {
+                                        if (e.target.value) {
+                                            onUpdateStep(selectedStep.id, { ...selectedStep, barrierId: e.target.value } as QuestionStep);
+                                        }
+                                    }}
+                                    className="kma-field min-h-10 w-full rounded border border-[var(--kma-border)] bg-[var(--kma-surface)] px-2.5 text-sm text-[var(--kma-fg)]"
+                                >
+                                    <option value="">Choose barrier from catalog…</option>
+                                    {catalogBarriers.map((b) => (
+                                        <option key={b.id} value={b.id}>
+                                            {b.code} — {b.statement.slice(0, 60)}
+                                        </option>
+                                    ))}
+                                </select>
+                            ) : null}
                             <Input
                                 id={controlId("barrier-id")}
                                 value={(selectedStep as QuestionStep).barrierId || ""}
@@ -380,7 +416,12 @@ export const StepDetailInspector: React.FC<StepDetailInspectorProps> = ({
                                     onUpdateStep(selectedStep.id, { ...selectedStep, barrierId: e.target.value } as QuestionStep)
                                 }
                                 placeholder="e.g. AR-B01"
-                                                            />
+                            />
+                            {barrierById.get((selectedStep as QuestionStep).barrierId || "") ? (
+                                <p className="text-xs text-[var(--kma-muted)]">
+                                    Linked: <strong className="text-[var(--kma-fg)]">{barrierById.get((selectedStep as QuestionStep).barrierId || "")?.code}</strong> — {barrierById.get((selectedStep as QuestionStep).barrierId || "")?.statement}
+                                </p>
+                            ) : null}
                         </div>
 
                         {/* Conditional YES Navigation */}
@@ -476,8 +517,28 @@ export const StepDetailInspector: React.FC<StepDetailInspectorProps> = ({
                                             />
                                         </div>
 
-                                        <div>
+                                        <div className="space-y-1.5">
                                             <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--kma-muted)]">Barrier ID</span>
+                                            {catalogBarriers.length > 0 ? (
+                                                <select
+                                                    aria-label={`Option ${idx + 1} catalog barrier`}
+                                                    value={barrierById.has(option.barrierId || "") ? option.barrierId || "" : ""}
+                                                    disabled={!isAdmin}
+                                                    onChange={(e) => {
+                                                        if (e.target.value) {
+                                                            onUpdateOption(selectedStep.id, idx, "barrierId", e.target.value);
+                                                        }
+                                                    }}
+                                                    className="kma-field min-h-10 w-full rounded border border-[var(--kma-border)] bg-[var(--kma-surface)] px-2.5 text-sm text-[var(--kma-fg)]"
+                                                >
+                                                    <option value="">Choose barrier from catalog…</option>
+                                                    {catalogBarriers.map((b) => (
+                                                        <option key={b.id} value={b.id}>
+                                                            {b.code} — {b.statement.slice(0, 60)}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            ) : null}
                                             <Input
                                                 aria-label={`Option ${idx + 1} barrier ID`}
                                                 value={option.barrierId || ""}

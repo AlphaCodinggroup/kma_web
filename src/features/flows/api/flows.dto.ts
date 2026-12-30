@@ -104,6 +104,7 @@ export const FlowDTOSchema = z.object({
 // -- Flow Item for List (Relaxed Validation)
 export const FlowListItemDTOSchema = z.object({
   id: z.string(),
+  code: z.string().optional().nullable(),
   title: z.string(),
   description: z.string().optional().nullable(),
   // En el listado solo necesitamos saber el tipo para contar las preguntas.

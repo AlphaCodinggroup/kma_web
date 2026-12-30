@@ -22,6 +22,7 @@ import FinalReportHeader from "./FinalReportHeader";
 import CommentsSidebar from "./CommentsSidebar";
 import { useAuditReviewDetail } from "../lib/hooks/useAuditReviewDetail";
 import { useUpdateAuditReviewStatus } from "../lib/hooks/useUpdateAuditReviewStatus";
+import { useRefreshAuditCatalogMutation } from "../lib/hooks/useRefreshAuditCatalogMutation";
 import { auditDetailKey } from "../lib/hooks/useAuditDetail";
 import { useReportDrafts } from "../lib/hooks/useReportDrafts";
 import { updateAuditAnswer } from "../lib/usecases/updateAuditAnswer";
@@ -67,6 +68,9 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
   const queryClient = useQueryClient();
   const { isAdmin, user } = useSession();
   const reopenReview = useUpdateAuditReviewStatus();
+  const refreshCatalog = useRefreshAuditCatalogMutation(id);
+  const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [recalculationTimedOut, setRecalculationTimedOut] = useState(false);
   const recalculate = useMutation({
     mutationFn: async () => {
@@ -163,6 +167,25 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
       setDownloadError("Error downloading the report. Please try again.");
     });
   }, [canDownload, download, report]);
+
+  const canRefreshCatalog =
+    isAdmin &&
+    (status === IN_REVIEW || status === "draft_report_pending_review");
+
+  const handleRefreshCatalog = useCallback(async () => {
+    if (!canRefreshCatalog || drafts.isDirty || refreshCatalog.isPending) return;
+    setRefreshError(null);
+    setRefreshMessage(null);
+    try {
+      const res = await refreshCatalog.mutateAsync();
+      setRefreshMessage(
+        `Catalog costs refreshed (${res.updatedFindings} of ${res.totalFindings} findings updated).`
+      );
+      await refetchReviewDetail();
+    } catch {
+      setRefreshError("Catalog costs could not be refreshed. Please try again.");
+    }
+  }, [canRefreshCatalog, drafts.isDirty, refreshCatalog, refetchReviewDetail]);
 
   const handleReopen = useCallback(async () => {
     if (!isAdmin || status !== "completed" || drafts.isDirty || reopenReview.isPending) return;
@@ -268,6 +291,8 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
           )}
 
           {reopenError && <p role="alert" className="mt-3 text-sm text-[var(--kma-danger)]">{reopenError}</p>}
+          {refreshMessage && <p role="status" className="mt-3 text-sm text-[var(--kma-success)]">{refreshMessage}</p>}
+          {refreshError && <p role="alert" className="mt-3 text-sm text-[var(--kma-danger)]">{refreshError}</p>}
           {downloadError && <p role="alert" className="mt-3 rounded-lg bg-[var(--kma-danger-bg)] p-3 text-sm text-[var(--kma-danger)]">{downloadError}</p>}
           {recalculating && <p role="status" className="mt-3 text-sm">Checking saved answers for missing findings…</p>}
           {recalculationComplete && <p role="status" className="mt-3 text-sm">Findings are up to date.</p>}
@@ -292,6 +317,10 @@ const AuditEditContent: React.FC<AuditEditContentProps> = ({
                 setRecalculationTimedOut(false);
                 recalculate.mutate();
               },
+            } : {})}
+            {...(canRefreshCatalog ? {
+              refreshingCatalog: refreshCatalog.isPending,
+              onRefreshCatalog: () => void handleRefreshCatalog(),
             } : {})}
             canDownload={canDownload}
             downloading={Boolean(report) && downloadingId === report?.id}

@@ -46,6 +46,36 @@ const schemas = {
   upload: z.object({ ...file, ...identity }).strict(),
   activate: z.object({ version: nonEmpty, ...identity }).strict(),
 };
+
+// Schemas estrictos para el ABM normalizado (mitigations, barriers, costs)
+const nullableCost = z.number().finite().nonnegative().nullable();
+const expectedRevision = z.number().int().nonnegative();
+const abmRevisionSchema = z.object({ expected_revision: expectedRevision }).strict();
+const createMitigationSchema = z.object({
+  code: cell,
+  statement: requiredCell,
+  unit_cost: nullableCost,
+  unit: cell,
+}).strict();
+const updateMitigationSchema = createMitigationSchema.extend({
+  expected_revision: expectedRevision,
+}).strict();
+const mitigationRefSchema = z.object({
+  mitigation_id: requiredCell,
+  cost_override: nullableCost,
+  unit_override: cell,
+}).strict();
+const createBarrierSchema = z.object({
+  code: requiredCell,
+  flow_code: requiredCell,
+  statement: requiredCell,
+  adas_reference: cell,
+  mitigations: z.array(mitigationRefSchema),
+}).strict();
+const updateBarrierSchema = createBarrierSchema.extend({
+  expected_revision: expectedRevision,
+}).strict();
+
 type Context = { params: Promise<{ path: string[] }> };
 
 function error(message: string, status: number) {
@@ -77,6 +107,99 @@ async function readBody(req: NextRequest): Promise<unknown> {
   }
 }
 
+async function handleAbm(req: NextRequest, path: string[]): Promise<NextResponse> {
+  const [resource, rawId, action] = path;
+
+  if (resource === "costs") {
+    if (path.length !== 1) return error("Not found", 404);
+    if (req.method !== "GET") return error("Method not allowed", 405);
+    return proxyToBackend(req, {
+      path: "/admin/catalog/costs",
+      forwardQuery: ["flow_code", "q"],
+    });
+  }
+
+  const isMitigation = resource === "mitigations";
+  let upstreamPath = `/admin/catalog/${resource}`;
+  let isWrite = false;
+  let bodySchema: z.ZodTypeAny | undefined;
+
+  if (path.length === 1) {
+    if (req.method === "GET") {
+      return proxyToBackend(req, {
+        path: upstreamPath,
+        forwardQuery: isMitigation ? ["status", "q"] : ["flow_code", "status", "q"],
+      });
+    }
+    if (req.method === "POST") {
+      isWrite = true;
+      bodySchema = isMitigation ? createMitigationSchema : createBarrierSchema;
+    } else {
+      return error("Method not allowed", 405);
+    }
+  } else if (path.length === 2) {
+    const idSeg = pathSegment(rawId, isMitigation ? "mitigation_id" : "barrier_id");
+    if (!idSeg.ok) return idSeg.response;
+    upstreamPath += `/${idSeg.value}`;
+    if (req.method === "GET") {
+      return proxyToBackend(req, { path: upstreamPath });
+    }
+    if (req.method === "PUT") {
+      isWrite = true;
+      bodySchema = isMitigation ? updateMitigationSchema : updateBarrierSchema;
+    } else {
+      return error("Method not allowed", 405);
+    }
+  } else if (path.length === 3) {
+    const idSeg = pathSegment(rawId, isMitigation ? "mitigation_id" : "barrier_id");
+    if (!idSeg.ok) return idSeg.response;
+    upstreamPath += `/${idSeg.value}`;
+    if (action === "usage" && isMitigation) {
+      if (req.method !== "GET") return error("Method not allowed", 405);
+      return proxyToBackend(req, { path: `${upstreamPath}/usage` });
+    }
+    if (action === "archive" || action === "restore") {
+      if (req.method !== "POST") return error("Method not allowed", 405);
+      upstreamPath += `/${action}`;
+      isWrite = true;
+      bodySchema = abmRevisionSchema;
+    } else {
+      return error("Not found", 404);
+    }
+  } else {
+    return error("Not found", 404);
+  }
+
+  if (isWrite && bodySchema) {
+    const origin = req.headers.get("origin");
+    const requestOrigin = `${req.nextUrl.protocol}//${req.headers.get("host") ?? req.nextUrl.host}`;
+    if (origin && origin !== requestOrigin)
+      return error("Cross-origin catalog requests are forbidden", 403);
+    if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json")
+      return error("Catalog requests require application/json", 415);
+    let body: unknown;
+    try {
+      body = await readBody(req);
+    } catch (cause) {
+      return error(
+        cause instanceof SyntaxError
+          ? "Invalid JSON body"
+          : cause instanceof Error
+            ? cause.message
+            : "Invalid JSON body",
+        400,
+      );
+    }
+    const parsed = bodySchema.safeParse(body);
+    if (!parsed.success) {
+      return error("Invalid catalog ABM request: check the required fields and revision", 400);
+    }
+    return proxyToBackend(req, { path: upstreamPath, body: parsed.data });
+  }
+
+  return error("Not found", 404);
+}
+
 async function handle(req: NextRequest, context: Context) {
   const session = await getServerSession();
   if (session.membershipUnavailable) return error("Account permissions are temporarily unavailable", 503);
@@ -87,6 +210,11 @@ async function handle(req: NextRequest, context: Context) {
 
   const { path } = await context.params;
   const resource = path[0];
+
+  if (resource === "mitigations" || resource === "barriers" || resource === "costs") {
+    return handleAbm(req, path);
+  }
+
   const operation = resource === "operations" && path.length === 2;
   const row = resource === "items" && path.length === 3;
   const create = resource === "items" && path.length === 1 && req.method === "POST";
@@ -154,6 +282,5 @@ async function handle(req: NextRequest, context: Context) {
 
 export const GET = handle;
 export const POST = handle;
-
 export const PUT = handle;
 export const DELETE = handle;

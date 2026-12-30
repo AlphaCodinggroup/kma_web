@@ -24,6 +24,8 @@ export interface ReportActionBarProps {
   onReopen?: () => void;
   recalculating?: boolean;
   onRecalculate?: () => void;
+  refreshingCatalog?: boolean;
+  onRefreshCatalog?: () => void;
 }
 
 const RETURN_TOOLTIP = "Returning an audit is currently unavailable";
@@ -50,6 +52,8 @@ const ReportActionBar: React.FC<ReportActionBarProps> = ({
   onReopen,
   recalculating = false,
   onRecalculate,
+  refreshingCatalog = false,
+  onRefreshCatalog,
 }) => {
   const blockedBySave = isDirty ? "Save your changes first" : undefined;
 
@@ -100,12 +104,25 @@ const ReportActionBar: React.FC<ReportActionBarProps> = ({
               fullWidth={false}
               type="button"
               onClick={onRecalculate}
-              disabled={isDirty || isSaving || approving || recalculating}
+              disabled={isDirty || isSaving || approving || recalculating || refreshingCatalog}
               title={blockedBySave}
               variant="secondary"
             >
               {recalculating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />}
               Recalculate findings
+            </Button>
+          )}
+          {onRefreshCatalog && (
+            <Button
+              fullWidth={false}
+              type="button"
+              onClick={onRefreshCatalog}
+              disabled={isDirty || isSaving || approving || recalculating || refreshingCatalog}
+              title={blockedBySave ?? "Update unit costs and mitigations from the current catalog"}
+              variant="secondary"
+            >
+              {refreshingCatalog ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />}
+              Refresh costs
             </Button>
           )}
           <Button fullWidth={false}

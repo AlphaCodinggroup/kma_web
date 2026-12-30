@@ -2,6 +2,14 @@
   "version": 1,
   "sources": [
     {
+      "path": "02-DOCS/wiki/ftd/catalog-abm-mitigations-barriers-ui.md",
+      "hash": "579104826c4255e9e2474c42f44aea37e3cf7d7df7e141167e547b7de8fc3054",
+      "size": 2194,
+      "format": "md",
+      "topic": "02-DOCS/wiki/ftd",
+      "status": "indexed"
+    },
+    {
       "path": "02-DOCS/wiki/ftd/catalog-active-default.md",
       "hash": "46589e929c5f323866b94391f4843d13767a56bd674def836aab76cd21d67d39",
       "size": 4758,

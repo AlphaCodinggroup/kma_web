@@ -222,6 +222,7 @@ function mapFlowListItemDTO(dto: FlowListItemDTO): Flow {
 
   return {
     id: dto.id,
+    code: dto.code ?? undefined,
     title: dto.title,
     description: dto.description ?? null,
     steps: safeSteps,

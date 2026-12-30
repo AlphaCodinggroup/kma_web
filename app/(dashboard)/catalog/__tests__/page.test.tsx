@@ -8,7 +8,7 @@ vi.mock("@processes/auth/session", () => ({
     user: session.role ? { role: session.role } : null,
   }),
 }));
-vi.mock("@features/catalog/ui/CatalogManager", () => ({
+vi.mock("@features/catalog/ui/CatalogWorkspace", () => ({
   default: () => <h1>Catalog manager</h1>,
 }));
 beforeEach(() => {

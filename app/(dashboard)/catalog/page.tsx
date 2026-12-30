@@ -1,6 +1,6 @@
 import { SessionUnavailable } from "@processes/auth/session-unavailable";
 import { getServerSession } from "@processes/auth/session";
-import CatalogManager from "@features/catalog/ui/CatalogManager";
+import CatalogWorkspace from "@features/catalog/ui/CatalogWorkspace";
 
 export default async function CatalogPage() {
   const session = await getServerSession();
@@ -14,5 +14,5 @@ export default async function CatalogPage() {
       <p role="alert">Catalog management requires an administrator account.</p>
     );
   }
-  return <CatalogManager />;
+  return <CatalogWorkspace />;
 }

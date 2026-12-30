@@ -2,7 +2,7 @@
 
 Inventario de rutas y huellas SHA-256. No acredita lectura, síntesis ni vigencia del contenido.
 Generado por `node scripts/second-brain.mjs`; no editar a mano.
-Fuentes indexadas: 516. Exclusiones explícitas: 5.
+Fuentes indexadas: 517. Exclusiones explícitas: 5.
 Los archivos eliminados desaparecen del inventario en la siguiente sincronización.
 
 Guía: [alcance y automatización](harness/second-brain.md).
@@ -12,6 +12,7 @@ Guía: [alcance y automatización](harness/second-brain.md).
 - [02-DOCS/wiki/index.md](<../../02-DOCS/wiki/index.md>) — md, 5968 bytes.
 ## 02-DOCS/wiki/ftd
 
+- [02-DOCS/wiki/ftd/catalog-abm-mitigations-barriers-ui.md](<../../02-DOCS/wiki/ftd/catalog-abm-mitigations-barriers-ui.md>) — md, 2194 bytes.
 - [02-DOCS/wiki/ftd/catalog-active-default.md](<../../02-DOCS/wiki/ftd/catalog-active-default.md>) — md, 4758 bytes.
 - [02-DOCS/wiki/ftd/catalog-implementation-prompt.md](<../../02-DOCS/wiki/ftd/catalog-implementation-prompt.md>) — md, 24224 bytes.
 - [02-DOCS/wiki/ftd/catalog-recovery-and-sidebar.md](<../../02-DOCS/wiki/ftd/catalog-recovery-and-sidebar.md>) — md, 3711 bytes.
